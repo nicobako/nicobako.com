@@ -1,0 +1,35 @@
+---
+// Recurring tasks that come round once a week: a task per row, a quarter's
+// thirteen weeks across the sheet — weeks 1–6 on the left page, 7–13 on the
+// right — and in each cell the day of the week it was done. A sheet a quarter,
+// because a year of weeks would leave no room to write a day in.
+//
+// As on the monthly sheet, the task is written once and its row continues
+// across the cut; both pages carry the same heading so the rows stay level.
+// Which quarter it is is the rule beside the heading.
+import Layout from "../../../layouts/Layout.astro";
+import PlannerSpread from "../../../components/PlannerSpread.astro";
+import Page from "../../../components/paper/Page.astro";
+import Heading from "../../../components/paper/Heading.astro";
+import Table, { type PaperColumn } from "../../../components/paper/Table.astro";
+import { taskColumn, weekColumns } from "../../../printables/planner/periods.ts";
+
+const left: PaperColumn[] = [taskColumn(2.6), ...weekColumns("first")];
+const right: PaperColumn[] = weekColumns("second");
+const ROWS = 16;
+---
+
+<Layout title="Recurring: Weekly — Nico Bako">
+  <h1 class="no-print">Recurring: Weekly</h1>
+  <PlannerSpread>
+    <Page slot="left" gap={0.9}>
+      <Heading text="Weekly" dated />
+      <Table columns={left} rows={ROWS} />
+    </Page>
+
+    <Page slot="right" gap={0.9}>
+      <Heading text="Weekly" dated />
+      <Table columns={right} rows={ROWS} />
+    </Page>
+  </PlannerSpread>
+</Layout>

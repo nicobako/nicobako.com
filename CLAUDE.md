@@ -48,10 +48,10 @@ Requires Node `>=22.12.0`.
 | `/music/`, `/music/{metronome,drone,vibrato,ear-training,etude-builder,abc-editor}` | `src/pages/music/` |
 | `/timers/`, `/timers/{timer,stopwatch,pomodoro,interval,meditation,noise}` | `src/pages/timers/` |
 | `/printables/`, `/printables/bookmark-calendar` (+ a page per year), `/printables/sketchbook` | `src/pages/printables/` |
-| `/printables/planner/`, `/printables/planner/{yearly,quarterly,monthly,weekly,week-at-a-glance,lists,index-sheet,habits,budget,calories,mood,practice,japanese-kana,japanese-kanji}` | `src/pages/printables/planner/` |
+| `/printables/planner/`, `/printables/planner/{yearly,quarterly,monthly,weekly,week-at-a-glance,lists,index-sheet,habits,recurring-yearly,recurring-monthly,recurring-weekly,budget,calories,mood,practice,japanese-kana,japanese-kanji}` | `src/pages/printables/planner/` |
 | `/offline` | `src/pages/offline.astro` |
 
-38 pages. Keep it that way: every page is precached by the service worker, so a
+41 pages. Keep it that way: every page is precached by the service worker, so a
 new one costs install size as well as attention.
 
 ## Architecture
@@ -194,7 +194,7 @@ comes back.
 
 #### Planner
 
-`/printables/planner/*` is the A5 binder: fourteen sheets, each one A4 page.
+`/printables/planner/*` is the A5 binder: seventeen sheets, each one A4 page.
 
 The whole section rests on one arrangement, not on one paper size, which
 `printables/planner/spread.ts` states and every component derives from: **a
@@ -259,6 +259,15 @@ why the cut is drawn.
   per row — and the calorie and mood sheets split a month the same way. Both
   pages of such a sheet carry the same heading, because identical headings are
   what keeps the rows at the same height on either side of the cut.
+- The **recurring** sheets are one shape: a task per row, a period per
+  column, and a cell big enough to write *when* in that period it was done
+  (a day of the month, a weekday), because the last time is what plans the
+  next. Yearly and quarterly share a sheet, a page each; monthly is a year
+  split at the cut (Jan–Jun, Jul–Dec); weekly is a quarter's thirteen weeks
+  split 6/7. Daily recurring tasks are the habit grid, which is already that
+  shape, so there is no fourth sheet. `printables/planner/periods.ts` holds
+  the period columns. A heading row that is written in rather than printed
+  (the years) takes `Table`'s `headHeight`.
 - `printables/planner/days.ts` holds that split (`dayRows`, `dayColumns`), so
   no page counts to 16 itself.
 - `printables/japanese/kana.ts` is the gojūon as one table, not two: a row
@@ -317,7 +326,7 @@ The site is an installable, offline-capable PWA. No PWA library is used —
   `import.meta.env.PROD`, because `sw.js` only exists in a build. Test the PWA
   with `npm run build && npm run preview`, never with `npm run dev`.
 
-The whole site is precached (84 files, ~1.5 MB), so every page works offline after
+The whole site is precached (93 files, ~1.5 MB), so every page works offline after
 the first visit. `npm run build` prints the file count; check it when adding pages.
 Caching is network-first for navigations, cache-first for hashed `/_astro/` assets,
 and stale-while-revalidate for everything else same-origin. A navigation to a page

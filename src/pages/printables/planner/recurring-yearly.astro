@@ -1,0 +1,44 @@
+---
+// Recurring tasks that come round once a year or once a quarter, a page each.
+// A task per row, a period per column, and in the cell the date it was done:
+// when it was done last is what says when to do it next.
+//
+// The two pages hold different tasks, so each names its own; nothing runs
+// across the cut. The years are blanks to write in — the quarters are the
+// same in every year, the years are not.
+import Layout from "../../../layouts/Layout.astro";
+import PlannerSpread from "../../../components/PlannerSpread.astro";
+import Page from "../../../components/paper/Page.astro";
+import Heading from "../../../components/paper/Heading.astro";
+import Table, { type PaperColumn } from "../../../components/paper/Table.astro";
+import {
+  taskColumn,
+  quarterColumns,
+  yearColumns,
+} from "../../../printables/planner/periods.ts";
+
+// Four years beside four quarters, so the two tables share one grid.
+const YEARS = 4;
+const TASK_WIDTH = 2.4;
+const yearly: PaperColumn[] = [taskColumn(TASK_WIDTH), ...yearColumns(YEARS)];
+const quarterly: PaperColumn[] = [taskColumn(TASK_WIDTH), ...quarterColumns()];
+const ROWS = 14;
+// Both heading rows are this tall, the written-in years and the printed
+// quarters alike, so the rows sit level across the cut.
+const HEAD_HEIGHT = 2;
+---
+
+<Layout title="Recurring: Yearly & Quarterly — Nico Bako">
+  <h1 class="no-print">Recurring: Yearly & Quarterly</h1>
+  <PlannerSpread>
+    <Page slot="left" gap={0.9}>
+      <Heading text="Yearly" />
+      <Table columns={yearly} rows={ROWS} headHeight={HEAD_HEIGHT} />
+    </Page>
+
+    <Page slot="right" gap={0.9}>
+      <Heading text="Quarterly" dated />
+      <Table columns={quarterly} rows={ROWS} headHeight={HEAD_HEIGHT} />
+    </Page>
+  </PlannerSpread>
+</Layout>
