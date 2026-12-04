@@ -1,0 +1,54 @@
+---
+// Recurring tasks that come round once a year, a quarter or a month, on one
+// sheet: yearly and quarterly stacked on the left page, monthly on the right.
+// A task per row, a period per column, and in the cell when it was done.
+//
+// The three tables hold different tasks, so each names its own and nothing
+// runs across the cut. The years are blanks to write in; the quarters and the
+// months are the same in every year, so they are printed.
+import Layout from "../../../layouts/Layout.astro";
+import PlannerSpread from "../../../components/PlannerSpread.astro";
+import Page from "../../../components/paper/Page.astro";
+import Block from "../../../components/paper/Block.astro";
+import Table, { type PaperColumn } from "../../../components/paper/Table.astro";
+import {
+  taskColumn,
+  quarterColumns,
+  yearColumns,
+  monthColumns,
+} from "../../../printables/planner/periods.ts";
+
+const YEARS = 4;
+const yearly: PaperColumn[] = [taskColumn(2.4), ...yearColumns(YEARS)];
+const quarterly: PaperColumn[] = [taskColumn(2.4), ...quarterColumns()];
+// Twelve months beside the task leave each about a centimetre on A5: room
+// for a day of the month.
+const monthly: PaperColumn[] = [taskColumn(3), ...monthColumns()];
+
+// The two left-hand blocks share the page in proportion to their rows, so a
+// row is the same height in both.
+const YEARLY_ROWS = 12;
+const QUARTERLY_ROWS = 14;
+const MONTHLY_ROWS = 30;
+const ROW = 1.3;
+---
+
+<Layout title="Recurring — Nico Bako">
+  <h1 class="no-print">Recurring</h1>
+  <PlannerSpread>
+    <Page slot="left" gap={0.7}>
+      <Block label="Yearly" grow={YEARLY_ROWS}>
+        <Table columns={yearly} rows={YEARLY_ROWS} minHeight={ROW} headHeight={1.8} />
+      </Block>
+      <Block label="Quarterly" dated grow={QUARTERLY_ROWS}>
+        <Table columns={quarterly} rows={QUARTERLY_ROWS} minHeight={ROW} />
+      </Block>
+    </Page>
+
+    <Page slot="right" gap={0.7}>
+      <Block label="Monthly" dated>
+        <Table columns={monthly} rows={MONTHLY_ROWS} minHeight={ROW} />
+      </Block>
+    </Page>
+  </PlannerSpread>
+</Layout>

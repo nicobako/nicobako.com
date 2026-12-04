@@ -1,35 +1,47 @@
 ---
-// Recurring tasks that come round once a week: a task per row, a quarter's
-// thirteen weeks across the sheet — weeks 1–6 on the left page, 7–13 on the
-// right — and in each cell the day of the week it was done. A sheet a quarter,
-// because a year of weeks would leave no room to write a day in.
+// Recurring tasks that come round once a week, a whole year on one sheet: a
+// task per row, the weeks across, and in each cell the day of the week it
+// was done.
 //
-// As on the monthly sheet, the task is written once and its row continues
-// across the cut; both pages carry the same heading so the rows stay level.
-// Which quarter it is is the rule beside the heading.
+// The year is two bands down the sheet. Each band's rows run across the cut —
+// weeks 1–13 on the left, 14–26 on the right, then 27–39 and 40–53 — so a task
+// is written twice a year, at the start of each half, which is also the
+// chance to change the list. The weeks are ISO week numbers, the ones a
+// calendar prints; the year is the rule beside the heading. Both pages carry
+// the same blocks, so the rows sit level across the cut.
 import Layout from "../../../layouts/Layout.astro";
 import PlannerSpread from "../../../components/PlannerSpread.astro";
 import Page from "../../../components/paper/Page.astro";
-import Heading from "../../../components/paper/Heading.astro";
+import Block from "../../../components/paper/Block.astro";
 import Table, { type PaperColumn } from "../../../components/paper/Table.astro";
 import { taskColumn, weekColumns } from "../../../printables/planner/periods.ts";
 
-const left: PaperColumn[] = [taskColumn(2.6), ...weekColumns("first")];
-const right: PaperColumn[] = weekColumns("second");
-const ROWS = 16;
+const TASK_WIDTH = 3.4;
+const firstHalf: PaperColumn[] = [taskColumn(TASK_WIDTH), ...weekColumns(0)];
+const secondHalf: PaperColumn[] = [taskColumn(TASK_WIDTH), ...weekColumns(2)];
+const ROWS = 15;
+const ROW = 1.3;
 ---
 
 <Layout title="Recurring: Weekly — Nico Bako">
   <h1 class="no-print">Recurring: Weekly</h1>
   <PlannerSpread>
-    <Page slot="left" gap={0.9}>
-      <Heading text="Weekly" dated />
-      <Table columns={left} rows={ROWS} />
+    <Page slot="left" gap={0.7}>
+      <Block label="Weekly" dated>
+        <Table columns={firstHalf} rows={ROWS} minHeight={ROW} />
+      </Block>
+      <Block label="Weekly">
+        <Table columns={secondHalf} rows={ROWS} minHeight={ROW} />
+      </Block>
     </Page>
 
-    <Page slot="right" gap={0.9}>
-      <Heading text="Weekly" dated />
-      <Table columns={right} rows={ROWS} />
+    <Page slot="right" gap={0.7}>
+      <Block label="Weekly" dated>
+        <Table columns={weekColumns(1)} rows={ROWS} minHeight={ROW} />
+      </Block>
+      <Block label="Weekly">
+        <Table columns={weekColumns(3)} rows={ROWS} minHeight={ROW} />
+      </Block>
     </Page>
   </PlannerSpread>
 </Layout>

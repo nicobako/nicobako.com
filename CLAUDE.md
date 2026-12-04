@@ -48,7 +48,7 @@ Requires Node `>=22.12.0`.
 | `/music/`, `/music/{metronome,drone,vibrato,ear-training,etude-builder,abc-editor}` | `src/pages/music/` |
 | `/timers/`, `/timers/{timer,stopwatch,pomodoro,interval,meditation,noise}` | `src/pages/timers/` |
 | `/printables/`, `/printables/bookmark-calendar` (+ a page per year), `/printables/sketchbook` | `src/pages/printables/` |
-| `/printables/planner/`, `/printables/planner/{yearly,quarterly,monthly,weekly,week-at-a-glance,lists,index-sheet,habits,recurring-yearly,recurring-monthly,recurring-weekly,budget,calories,mood,practice,japanese-kana,japanese-kanji}` | `src/pages/printables/planner/` |
+| `/printables/planner/`, `/printables/planner/{yearly,quarterly,monthly,weekly,week-at-a-glance,lists,index-sheet,habits,recurring,recurring-weekly,recurring-daily,budget,calories,mood,practice,japanese-kana,japanese-kanji}` | `src/pages/printables/planner/` |
 | `/offline` | `src/pages/offline.astro` |
 
 41 pages. Keep it that way: every page is precached by the service worker, so a
@@ -260,14 +260,17 @@ why the cut is drawn.
   pages of such a sheet carry the same heading, because identical headings are
   what keeps the rows at the same height on either side of the cut.
 - The **recurring** sheets are one shape: a task per row, a period per
-  column, and a cell big enough to write *when* in that period it was done
-  (a day of the month, a weekday), because the last time is what plans the
-  next. Yearly and quarterly share a sheet, a page each; monthly is a year
-  split at the cut (Jan–Jun, Jul–Dec); weekly is a quarter's thirteen weeks
-  split 6/7. Daily recurring tasks are the habit grid, which is already that
-  shape, so there is no fourth sheet. `printables/planner/periods.ts` holds
-  the period columns. A heading row that is written in rather than printed
-  (the years) takes `Table`'s `headHeight`.
+  column, and a cell to write *when* in that period it was done (a day of the
+  month, a weekday), because the last time is what plans the next. They are
+  deliberately **tight** — rows of 1.3 em, for small handwriting — because
+  Nico would rather have few dense sheets than a stack: a year is eight
+  sheets. `recurring` is yearly and quarterly stacked on the left page and
+  twelve months on the right; `recurring-weekly` is the year's ISO weeks in
+  two bands, each running across the cut (1–13 | 14–26, 27–39 | 40–53);
+  `recurring-daily` is the habit grid at half height, two months to a sheet,
+  ticked rather than written in. `printables/planner/periods.ts` holds the
+  period columns. A heading row that is written in rather than printed (the
+  years) takes `Table`'s `headHeight`.
 - `printables/planner/days.ts` holds that split (`dayRows`, `dayColumns`), so
   no page counts to 16 itself.
 - `printables/japanese/kana.ts` is the gojūon as one table, not two: a row

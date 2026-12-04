@@ -1,0 +1,50 @@
+---
+// Recurring tasks that come round every day, two months to a sheet: a task per
+// row, each month a band across the sheet — the 1st to the 16th on the left
+// page, the 17th to the end on the right — and a tick in the cell, because the
+// column already says which day it was.
+//
+// It is the habit grid's shape at half the height, so a year is six sheets
+// rather than twelve. The task is written once a month, at the start of its
+// band; which month it is is the rule beside the band's heading, on both
+// pages, so the rows sit level across the cut.
+import Layout from "../../../layouts/Layout.astro";
+import PlannerSpread from "../../../components/PlannerSpread.astro";
+import Page from "../../../components/paper/Page.astro";
+import Block from "../../../components/paper/Block.astro";
+import Table, { type PaperColumn } from "../../../components/paper/Table.astro";
+import { taskColumn } from "../../../printables/planner/periods.ts";
+import { dayColumns } from "../../../printables/planner/days.ts";
+
+const left: PaperColumn[] = [taskColumn(5), ...dayColumns("first")];
+const right: PaperColumn[] = dayColumns("second");
+const ROWS = 15;
+const ROW = 1.3;
+const MONTHS_PER_SHEET = 2;
+const bands = Array.from({ length: MONTHS_PER_SHEET }, (_, i) => i);
+---
+
+<Layout title="Recurring: Daily — Nico Bako">
+  <h1 class="no-print">Recurring: Daily</h1>
+  <PlannerSpread>
+    <Page slot="left" gap={0.7}>
+      {
+        bands.map(() => (
+          <Block label="Daily" dated>
+            <Table columns={left} rows={ROWS} minHeight={ROW} />
+          </Block>
+        ))
+      }
+    </Page>
+
+    <Page slot="right" gap={0.7}>
+      {
+        bands.map(() => (
+          <Block label="Daily" dated>
+            <Table columns={right} rows={ROWS} minHeight={ROW} />
+          </Block>
+        ))
+      }
+    </Page>
+  </PlannerSpread>
+</Layout>

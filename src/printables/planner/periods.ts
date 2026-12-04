@@ -3,10 +3,14 @@
 // The recurring sheets are all one shape: a task per row, a period per column,
 // and a cell big enough to write *when* in that period the task was done —
 // a day of the month, a weekday — because when it was done last is what says
-// when to do it next. A tick would only say that it was.
+// when to do it next. A tick would only say that it was. (The daily sheet is
+// the exception: its column is already the day, so a tick is all it needs.)
+//
+// They are laid out tight, for small handwriting, so that a year of them is a
+// few sheets rather than a stack.
 //
 // Like the rest of the binder they are undated. A quarter, a month and a week
-// of a quarter are the same every year, so they are printed; a year is not, so
+// of the year are the same every year, so they are printed; a year is not, so
 // its columns are left blank to write in.
 import type { PaperColumn } from "../../components/paper/Table.astro";
 
@@ -33,21 +37,26 @@ const MONTHS = [
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
-/** Half a year: January to June, or July to December, one per page. */
-export function monthColumns(half: "first" | "second"): PaperColumn[] {
-  return periods(half === "first" ? MONTHS.slice(0, 6) : MONTHS.slice(6));
+export function monthColumns(): PaperColumn[] {
+  return periods(MONTHS);
 }
 
-/** A quarter is thirteen weeks: the last only partly, in some quarters. */
-export const QUARTER_WEEKS = 13;
+/**
+ * The year's weeks, by ISO week number, in the four bands the weekly sheet
+ * lays them out in: two bands down the sheet, each running across the cut.
+ * The last band runs to 53, because an ISO year has a 53rd week every five or
+ * six years; most years its column stays empty.
+ */
+const WEEK_BANDS: [number, number][] = [
+  [1, 13],
+  [14, 26],
+  [27, 39],
+  [40, 53],
+];
 
-/** Where a quarter is split across the cut: weeks 1–6 left, 7–13 right. */
-const WEEK_SPLIT = 6;
-
-/** A quarter's weeks, numbered within the quarter, split at the cut. */
-export function weekColumns(half: "first" | "second"): PaperColumn[] {
-  const numbers = Array.from({ length: QUARTER_WEEKS }, (_, i) => String(i + 1));
+export function weekColumns(band: 0 | 1 | 2 | 3): PaperColumn[] {
+  const [from, to] = WEEK_BANDS[band];
   return periods(
-    half === "first" ? numbers.slice(0, WEEK_SPLIT) : numbers.slice(WEEK_SPLIT),
+    Array.from({ length: to - from + 1 }, (_, i) => String(from + i)),
   );
 }
