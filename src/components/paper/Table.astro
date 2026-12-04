@@ -27,9 +27,15 @@ interface Props {
   columns: PaperColumn[];
   /** Smallest row height, in `em`. */
   minHeight?: number;
+  /**
+   * Height of the heading row, in `em`, when a heading is to be written in
+   * rather than printed — a year, on an undated sheet. Default: the printed
+   * label's own height.
+   */
+  headHeight?: number;
 }
 
-const { columns, rows, rowLabels, minHeight = 1.5 } = Astro.props;
+const { columns, rows, rowLabels, minHeight = 1.5, headHeight } = Astro.props;
 
 if (rowLabels === undefined && rows === undefined) {
   throw new Error("A table needs either `rows` or `rowLabels`");
@@ -48,7 +54,12 @@ const widths = columns.map(
 );
 ---
 
-<table class="sheet-table" style={`--min-height: ${minHeight}em;`}>
+<table
+  class="sheet-table"
+  style={`--min-height: ${minHeight}em;${
+    headHeight === undefined ? "" : ` --head-height: ${headHeight}em;`
+  }`}
+>
   <thead>
     <tr>
       {
@@ -83,6 +94,10 @@ const widths = columns.map(
   }
 
   th {
+    /* Unset unless a heading is written in; then the row is tall enough to
+       write in. `auto` is a table cell's own height. */
+    height: var(--head-height, auto);
+    vertical-align: bottom;
     font-size: 0.8em;
     font-weight: 600;
     line-height: 1.2;
