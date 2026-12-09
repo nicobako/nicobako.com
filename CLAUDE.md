@@ -45,13 +45,13 @@ Requires Node `>=22.12.0`.
 | Route | File |
 |---|---|
 | `/` | `src/pages/index.astro` |
-| `/music/`, `/music/{metronome,drone,vibrato,ear-training,etude-builder,abc-editor}` | `src/pages/music/` |
+| `/music/`, `/music/{metronome,drone,vibrato,ear-training,etude-builder,abc-editor,ascending-and-descending-on-a-string}` | `src/pages/music/` |
 | `/timers/`, `/timers/{timer,stopwatch,pomodoro,interval,meditation,noise}` | `src/pages/timers/` |
 | `/printables/`, `/printables/bookmark-calendar` (+ a page per year), `/printables/sketchbook` | `src/pages/printables/` |
 | `/printables/planner/`, `/printables/planner/{yearly,quarterly,monthly,weekly,week-at-a-glance,lists,index-sheet,habits,recurring,recurring-weekly,recurring-daily,budget,calories,mood,practice,japanese-kana,japanese-kanji}` | `src/pages/printables/planner/` |
 | `/offline` | `src/pages/offline.astro` |
 
-41 pages. Keep it that way: every page is precached by the service worker, so a
+42 pages. Keep it that way: every page is precached by the service worker, so a
 new one costs install size as well as attention.
 
 ## Architecture
@@ -88,10 +88,13 @@ of them should be a deliberate decision:
    browser genuinely has to re-render, it builds nodes with `document.createElement`.
 2. **Prefer a static component over a control.** The default answer to "the user might
    want this a bit different" is a component with props plus a short, hand-picked list
-   of presets — not a panel of sliders. The etude builder is the standing exception, and
-   the only one: every other page *shows* something, while that page is used to *make*
-   something, so the controls there are the product rather than a way around writing it
-   down. An etude it has built opens in the ABC editor, which is the quiet version.
+   of presets — not a panel of sliders. The etude builder is the standing exception: every
+   other page *shows* something, while that page is used to *make* something, so the
+   controls there are the product rather than a way around writing it down. An etude it
+   has built opens in the ABC editor, which is the quiet version. The one other exception
+   is `/music/ascending-and-descending-on-a-string`, a single study whose variations
+   (figure, rhythm, bowing, string, key, positions) are the study, as an etude book's page
+   of variants is — and every control there is a short select, not a text box.
 3. **Variation that is purely visual belongs in CSS.** Prefer setting a CSS custom
    property over rebuilding DOM.
 4. **Variation that changes content belongs in a route.** A control that picks between
@@ -151,6 +154,19 @@ of it (`cae2bfb` and before) if any of it comes back.
   URL, so what is stored is a name and a query string and nothing else; every call is
   wrapped against a browser that throws on `localStorage`, and a shelf that cannot be read
   is empty rather than an error.
+- `etudes/climb.ts` — *Ascending and Descending on a String*: a figure of fingers
+  (`1 3 2 4`) played in each position up one string, then backwards coming down. It
+  writes an etude's fingered notes and hands them to `<Etude>`, so it is not a second
+  generator. Positions are diatonic (first position's first finger is the scale note just
+  above the open string; each position moves the hand one scale note); the figure is
+  ranks 1–4 within the hand's four notes, which is what lets "open string" add one window
+  below first position (played 0 1 2 3) without changing the figure's length. A figure
+  that reads the same backwards skips the top window on the way down. Violin and viola
+  only — a cellist's hand and positions don't work this way.
+- `etudes/presets.ts` — rhythms and bowings **filed by figure length**, the way etude
+  books print them: a rhythm has one value per note of the figure and declares its meter,
+  a bowing's slurs divide the figure. Checked at module load, so a misfiled preset fails
+  the build. Standalone: used by the climb page, *not* wired into the builder.
 - `abc-pitch.ts` / `abc-key.ts` — `abcPitch` writes the letter and octave marks for a note *n* letters above written middle C; `TONIC_SPELLINGS` mirrors abcjs's own unconfigurable key-signature spellings.
 
 #### Etudes
@@ -203,8 +219,12 @@ so it isn't rebuilt:
   (`shelf.ts`) under the names he gave them.
 - The descriptions were the last body of prose on the site that wasn't his.
 
-So: **don't re-add a preset table, a `Fill…` picker, a presets page, or
-descriptions and blurbs on the tables that remain.** `ETUDE_DEFAULTS` in
+Nico has since brought rhythms and bowings back **on his terms**, as
+`etudes/presets.ts`: filed by how many notes they cover, standalone rather than in
+the builder, with no names and no descriptions — a preset is its own label. So:
+**don't re-add a `Fill…` picker to the builder, a presets page, or names,
+descriptions and blurbs on any table.** The lists in `presets.ts` and the figures
+in `climb.ts` are a starting set for Nico to prune; don't grow them on your own. `ETUDE_DEFAULTS` in
 `props.ts` is the one pattern in the code, because a tool has to open on
 something playable. Etudes Nico writes by hand as `<Etude>` elements are his, and
 are the intended way back for presets; don't write them for him. Git history has the lot (`f4af6f4` and before) if any of it
@@ -357,7 +377,7 @@ The site is an installable, offline-capable PWA. No PWA library is used —
   `import.meta.env.PROD`, because `sw.js` only exists in a build. Test the PWA
   with `npm run build && npm run preview`, never with `npm run dev`.
 
-The whole site is precached (93 files, ~1.5 MB), so every page works offline after
+The whole site is precached (100 files, ~1.5 MB), so every page works offline after
 the first visit. `npm run build` prints the file count; check it when adding pages.
 Caching is network-first for navigations, cache-first for hashed `/_astro/` assets,
 and stale-while-revalidate for everything else same-origin. A navigation to a page

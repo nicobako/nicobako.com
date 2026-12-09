@@ -1,0 +1,465 @@
+---
+// One study, with its variations as controls: a figure climbed up one string a
+// position at a time and brought back down. See `music/etudes/climb.ts` for what the
+// study *is*; this page is a form over `ClimbProps`, as the etude builder is a form over
+// `<Etude>`'s props.
+//
+// It is the second page on the site with controls, and for the same reason as the
+// builder: the variations are the study. An etude book prints one climb and a page of
+// rhythms and bowings to play it with; here the page of rhythms and bowings is the pair
+// of selects, filed by the figure's length (`music/etudes/presets.ts`), and the climb is
+// redrawn for whichever is picked. Every control is a short list rather than a text box,
+// so there is nothing to get wrong; the builder is one link away for anything else.
+//
+// The staff is `<Etude>`, rendered at build time with the defaults and redrawn in the
+// browser through `music/etudes/mount.ts`, so it is exactly what a page writing the
+// same etude out by hand would show.
+import Layout from "../../layouts/Layout.astro";
+import Etude from "../../components/Etude.astro";
+import { KEYS, MODES } from "../../music/etudes/scale.ts";
+import { instrumentFor } from "../../music/etudes/tables/instruments.ts";
+import {
+  CLIMB_DEFAULTS,
+  CLIMB_INSTRUMENTS,
+  FIGURES,
+  HIGHEST_POSITION,
+  climbEtude,
+  stringNames,
+} from "../../music/etudes/climb.ts";
+import { bowingsFor, rhythmsFor } from "../../music/etudes/presets.ts";
+import { keyOffset } from "../../music/etudes/props.ts";
+
+const DEFAULTS = CLIMB_DEFAULTS;
+const initial = climbEtude(DEFAULTS);
+if (initial.errors.length > 0) {
+  throw new Error(`The default climb doesn't build: ${initial.errors.join(" ")}`);
+}
+
+const figureLength = DEFAULTS.pattern.split(" ").length;
+const figures = Object.values(FIGURES).flat();
+const positions = Array.from({ length: HIGHEST_POSITION }, (_, i) => i + 1);
+const defaultOffset = keyOffset(DEFAULTS.mode, DEFAULTS.key);
+---
+
+<Layout title={`${DEFAULTS.title} — Nico Bako`}>
+  <h1 class="no-print">{DEFAULTS.title}</h1>
+
+  <div class="etude-track">
+    <Etude id="etude" downloads {...initial.etude} />
+  </div>
+
+  <p id="errors" class="errors no-print" aria-live="polite"></p>
+
+  <form class="climb no-print" id="climb" autocomplete="off">
+    <div class="grid">
+      <div class="field">
+        <label for="pattern">Figure</label>
+        <select id="pattern" name="pattern">
+          {figures.map((figure) => (
+            <option value={figure} selected={figure === DEFAULTS.pattern}>
+              {figure}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="rhythm">Rhythm</label>
+        <select id="rhythm" name="rhythm">
+          {rhythmsFor(figureLength).map((preset) => (
+            <option
+              value={preset.rhythm}
+              data-meter={preset.meter}
+              selected={preset.rhythm === DEFAULTS.rhythm}
+            >
+              {`${preset.rhythm}  (${preset.meter})`}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="bowing">Bowing</label>
+        <select id="bowing" name="bowing">
+          {bowingsFor(figureLength).map((bowing) => (
+            <option value={bowing} selected={bowing === DEFAULTS.bowing}>
+              {bowing}
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="field">
+        <label for="instrument">Instrument</label>
+        <select id="instrument" name="instrument">
+          {CLIMB_INSTRUMENTS.map((slug) => (
+            <option value={slug} selected={slug === DEFAULTS.instrument}>
+              {instrumentFor(slug).name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="string">String</label>
+        <select id="string" name="string">
+          {stringNames(DEFAULTS.instrument).map((name) => (
+            <option value={name} selected={name === DEFAULTS.string}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="mode">Mode</label>
+        <select id="mode" name="mode">
+          {MODES.map((mode) => (
+            <option value={mode.slug} selected={mode.slug === DEFAULTS.mode}>
+              {mode.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="key">Key</label>
+        <select id="key" name="key">
+          {KEYS[DEFAULTS.mode].map((key) => (
+            <option value={String(key.offset)} selected={key.offset === defaultOffset}>
+              {key.tonicName}
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="field">
+        <label for="from">From position</label>
+        <select id="from" name="from">
+          {positions.map((position) => (
+            <option value={position} selected={position === DEFAULTS.from}>
+              {position}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="to">To position</label>
+        <select id="to" name="to">
+          {positions.map((position) => (
+            <option value={position} selected={position === DEFAULTS.to}>
+              {position}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="tempo">Tempo</label>
+        <input
+          id="tempo"
+          name="tempo"
+          type="number"
+          min="30"
+          max="208"
+          value={DEFAULTS.tempo}
+        />
+      </div>
+    </div>
+
+    <div class="checks">
+      <label class="check">
+        <input id="open" name="open" type="checkbox" checked={DEFAULTS.open} /> Open
+        string
+      </label>
+      <label class="check">
+        <input
+          id="bow-marks"
+          name="bowMarks"
+          type="checkbox"
+          checked={DEFAULTS.bowMarks}
+        /> Mark bow directions
+      </label>
+      <label class="check">
+        <input
+          id="start-up-bow"
+          name="startUpBow"
+          type="checkbox"
+          checked={DEFAULTS.startUpBow}
+        /> Start up-bow
+      </label>
+    </div>
+  </form>
+
+  <div class="actions no-print">
+    <a id="open-in-builder" href="/music/etude-builder">Open in Etude Builder</a>
+  </div>
+</Layout>
+
+<script>
+  import { KEYS, type ModeSlug } from "../../music/etudes/scale.ts";
+  import {
+    climbEtude,
+    climbFromSearch,
+    climbToSearch,
+    stringNames,
+    type ClimbInstrument,
+    type ClimbProps,
+  } from "../../music/etudes/climb.ts";
+  import { bowingsFor, rhythmsFor } from "../../music/etudes/presets.ts";
+  import { keyOffset, toSearch } from "../../music/etudes/props.ts";
+  import { redrawEtude } from "../../music/etudes/mount.ts";
+
+  const form = document.getElementById("climb") as HTMLFormElement;
+  const etudeEl = document.getElementById("etude")!;
+  const errorsEl = document.getElementById("errors")!;
+  const openInBuilder = document.getElementById(
+    "open-in-builder",
+  ) as HTMLAnchorElement;
+
+  const select = (name: string) =>
+    form.elements.namedItem(name) as HTMLSelectElement;
+  const input = (name: string) =>
+    form.elements.namedItem(name) as HTMLInputElement;
+
+  /**
+   * Replace a select's options, keeping its value when the new list still has it and
+   * falling back to the first option when it does not. The lists here are data from the
+   * same tables the page was rendered from, so this is the frontmatter's `map` again.
+   */
+  function fill(
+    control: HTMLSelectElement,
+    options: { value: string; label: string; data?: Record<string, string> }[],
+    wanted: string,
+  ): void {
+    control.textContent = "";
+    for (const { value, label, data } of options) {
+      const option = new Option(label, value);
+      Object.assign(option.dataset, data ?? {});
+      control.append(option);
+    }
+    control.value = options.some((option) => option.value === wanted)
+      ? wanted
+      : (options[0]?.value ?? "");
+  }
+
+  const figureLength = () => select("pattern").value.split(" ").length;
+
+  /** The rhythm and bowing lists are the presets for the figure's length. */
+  function fillPresets(rhythm: string, bowing: string): void {
+    fill(
+      select("rhythm"),
+      rhythmsFor(figureLength()).map((preset) => ({
+        value: preset.rhythm,
+        label: `${preset.rhythm}  (${preset.meter})`,
+        data: { meter: preset.meter },
+      })),
+      rhythm,
+    );
+    fill(
+      select("bowing"),
+      bowingsFor(figureLength()).map((bowing) => ({ value: bowing, label: bowing })),
+      bowing,
+    );
+  }
+
+  function fillStrings(wanted: string): void {
+    const names = stringNames(select("instrument").value as ClimbInstrument);
+    fill(
+      select("string"),
+      names.map((name) => ({ value: name, label: name })),
+      wanted,
+    );
+  }
+
+  /** The key list is per mode: the same twelve offsets, each named for its tonic. */
+  function fillKeys(offset: string): void {
+    const mode = select("mode").value as ModeSlug;
+    fill(
+      select("key"),
+      KEYS[mode].map((key) => ({ value: String(key.offset), label: key.tonicName })),
+      offset,
+    );
+  }
+
+  function readProps(): ClimbProps {
+    const tempo = Number(input("tempo").value);
+    return {
+      pattern: select("pattern").value,
+      rhythm: select("rhythm").value,
+      meter: select("rhythm").selectedOptions[0]?.dataset.meter,
+      bowing: select("bowing").value,
+      instrument: select("instrument").value as ClimbInstrument,
+      string: select("string").value,
+      mode: select("mode").value as ModeSlug,
+      key: Number(select("key").value),
+      from: Number(select("from").value),
+      to: Number(select("to").value),
+      tempo: Number.isFinite(tempo) && tempo > 0 ? tempo : undefined,
+      open: input("open").checked,
+      bowMarks: input("bowMarks").checked,
+      startUpBow: input("startUpBow").checked,
+    };
+  }
+
+  /** A link's props into the form; anything it doesn't carry stays as the page opened. */
+  function writeProps(props: ClimbProps): void {
+    if (props.pattern !== undefined) {
+      if (![...select("pattern").options].some((o) => o.value === props.pattern)) {
+        select("pattern").append(new Option(props.pattern, props.pattern));
+      }
+      select("pattern").value = props.pattern;
+    }
+    fillPresets(props.rhythm ?? select("rhythm").value, props.bowing ?? select("bowing").value);
+    if (props.instrument !== undefined) select("instrument").value = props.instrument;
+    fillStrings(props.string ?? select("string").value);
+    if (props.mode !== undefined) select("mode").value = props.mode;
+    const mode = select("mode").value as ModeSlug;
+    const offset =
+      props.key === undefined ? null : keyOffset(mode, props.key);
+    fillKeys(offset === null ? select("key").value : String(offset));
+    if (props.from !== undefined) select("from").value = String(props.from);
+    if (props.to !== undefined) select("to").value = String(props.to);
+    if (props.tempo !== undefined) input("tempo").value = String(props.tempo);
+    if (props.open !== undefined) input("open").checked = props.open;
+    if (props.bowMarks !== undefined) input("bowMarks").checked = props.bowMarks;
+    if (props.startUpBow !== undefined) input("startUpBow").checked = props.startUpBow;
+  }
+
+  function render(): void {
+    const props = readProps();
+    const climb = climbEtude(props);
+    const result =
+      climb.errors.length > 0 ? null : redrawEtude(etudeEl, climb.etude);
+    errorsEl.textContent = [...climb.errors, ...(result?.errors ?? [])].join("\n");
+    if (result === null || result.errors.length > 0) return;
+
+    openInBuilder.href = `/music/etude-builder${toSearch(climb.etude)}`;
+    history.replaceState(null, "", `${location.pathname}${climbToSearch(props)}`);
+  }
+
+  form.addEventListener("submit", (event) => event.preventDefault());
+
+  form.addEventListener("change", (event) => {
+    const target = event.target as HTMLElement;
+    if (target.id === "pattern") {
+      fillPresets(select("rhythm").value, select("bowing").value);
+    }
+    if (target.id === "instrument") fillStrings(select("string").value);
+    if (target.id === "mode") fillKeys(select("key").value);
+    // An open string is only played from first position, so ticking it takes the
+    // range down there rather than leaving the page on an error.
+    if (target.id === "open" && input("open").checked) select("from").value = "1";
+    if (target.id === "from" && select("from").value !== "1") input("open").checked = false;
+    render();
+  });
+
+  form.addEventListener("input", (event) => {
+    if ((event.target as HTMLElement).id === "tempo") render();
+  });
+
+  writeProps(climbFromSearch(location.search));
+  render();
+</script>
+
+<style>
+  /* The staff stays in view while the selects under it change, as on the builder. */
+  .etude-track {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    max-height: 60vh;
+    overflow-y: auto;
+    padding-bottom: 0.75rem;
+    border-bottom: 2px solid var(--border);
+    background: var(--bg);
+  }
+
+  .climb {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin-top: 1.5rem;
+  }
+
+  .grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+  }
+
+  .field {
+    display: flex;
+    flex: 1 1 7rem;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .field label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .field input,
+  .field select {
+    padding: 0.5rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+  }
+
+  .checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.25rem;
+  }
+
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.9rem;
+    color: var(--text);
+  }
+
+  .errors {
+    margin: 0.75rem 0 0;
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    color: #c0392b;
+    white-space: pre-wrap;
+  }
+
+  .errors:empty {
+    display: none;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .errors {
+      color: #ff8a80;
+    }
+  }
+
+  .actions {
+    margin-top: 1.5rem;
+  }
+
+  @media print {
+    .etude-track {
+      position: static;
+      max-height: none;
+      overflow: visible;
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+  }
+</style>
