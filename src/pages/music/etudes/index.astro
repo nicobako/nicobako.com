@@ -1,0 +1,21 @@
+---
+import Layout from "../../../layouts/Layout.astro";
+import LinkList, { type LinkListItem } from "../../../components/LinkList.astro";
+
+// The etudes: a study whose variations are the controls, each a form over the
+// props of the component that *is* the study — see `music/etudes/` for the
+// model they are all built on. These are leaves, so they have no entry in
+// `PATH_LABELS`; `/music/etudes/` is a directory, and `titleize` names it.
+const pages: LinkListItem[] = [
+  {
+    label: "Ascending and Descending on a String",
+    href: "/music/etudes/ascending-and-descending-on-a-string",
+  },
+  { label: "Shift Isolation", href: "/music/etudes/shift-isolation" },
+];
+---
+
+<Layout title="Etudes — Nico Bako">
+  <h1 id="etudes">Etudes</h1>
+  <LinkList links={pages} labelledby="etudes" />
+</Layout>

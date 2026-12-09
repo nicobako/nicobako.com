@@ -14,11 +14,8 @@
 // that is. That is the premise of a one-string study: the shape of the hand stays put
 // while the hand moves, and what the ear hears change is the scale underneath it.
 //
-// Positions are diatonic, the way a violinist counts them: in first position the first
-// finger plays the scale note just above the open string, and each position up moves
-// the whole hand one scale note. The four fingers play four consecutive scale notes,
-// so a half step falls wherever the key puts it — on a different pair of fingers in
-// each position, which is a large part of what the study is for.
+// Where a finger is — diatonic positions on a string, and the window of four notes under
+// the hand — is `positions.ts`, which this shares with `shift.ts`.
 //
 // **Starting on the open string** adds one window below first position: the open string
 // and the three notes above it, played 0 1 2 3. The figure is read in that window the
@@ -26,14 +23,25 @@
 // the figure keeps its length and every rhythm and bowing still fits it. The open string
 // must be in the key, since a finger can't make it sharp or flat.
 //
-// Violin and viola only. A cellist's hand covers a third, not four scale notes, and the
-// cello counts positions by half steps; a cello version would be a different study.
+// Violin and viola only, for the reason `positions.ts` gives.
 
-import { NATURAL_OFFSETS } from "../abc-pitch.ts";
 import { modeFor, MODES, type ModeSlug } from "./scale.ts";
-import { instrumentFor, type InstrumentSlug } from "./tables/instruments.ts";
+import { instrumentFor } from "./tables/instruments.ts";
+import {
+  handFor,
+  noteToken,
+  OPEN_POSITION,
+  POSITION_INSTRUMENTS,
+  stringNames,
+  HIGHEST_POSITION,
+  type PositionInstrument,
+  type Window,
+} from "./positions.ts";
 import { ETUDE_DEFAULTS, keyOffset, type EtudeProps } from "./props.ts";
-import { rhythmsFor } from "./presets.ts";
+import { presetMeter } from "./presets.ts";
+
+export { HIGHEST_POSITION, stringNames };
+export { presetMeter };
 
 export interface ClimbProps {
   title?: string;
@@ -62,12 +70,9 @@ export interface ClimbProps {
   startUpBow?: boolean;
 }
 
-export type ClimbInstrument = Extract<InstrumentSlug, "violin" | "viola">;
+export type ClimbInstrument = PositionInstrument;
 
-export const CLIMB_INSTRUMENTS: ClimbInstrument[] = ["violin", "viola"];
-
-/** How far up the string a position can be asked for. */
-export const HIGHEST_POSITION = 7;
+export const CLIMB_INSTRUMENTS: ClimbInstrument[] = POSITION_INSTRUMENTS;
 
 /**
  * Figures, filed by length so the rhythms and bowings in `presets.ts` can be matched to
@@ -107,58 +112,12 @@ export function parseFigure(pattern: string): { fingers: number[]; errors: strin
   return { fingers: tokens.map(Number), errors: [] };
 }
 
-/** `"A4"` → semitones from middle C. */
-function stringSemitones(name: string): number {
-  const match = /^([A-G])([#b]?)(-?\d+)$/.exec(name);
-  if (!match) throw new Error(`Can't read the string "${name}".`);
-  const [, letter = "C", accidental = "", octave = "4"] = match;
-  const natural = NATURAL_OFFSETS["CDEFGAB".indexOf(letter)]!;
-  const alteration = accidental === "#" ? 1 : accidental === "b" ? -1 : 0;
-  return natural + alteration + 12 * (Number(octave) - 4);
-}
-
-/** The letters an instrument's strings are known by, low to high. */
-export function stringNames(instrument: ClimbInstrument): string[] {
-  return instrumentFor(instrument).strings.map((name) => name.replace(/-?\d+$/, ""));
-}
-
-/**
- * Scale steps, counted from written degree 1 at the instrument's root octave: step 0 is
- * degree 1, step 7 is degree 1 an octave up, step -1 is degree 7 below. Everything about
- * which note a finger plays is arithmetic on this one integer.
- */
-function stepSemitones(step: number, rotation: number, rootOctave: number, offset: number) {
-  const letters = rotation + step + 7 * (rootOctave - 4);
-  const octave = Math.floor(letters / 7);
-  return 12 * octave + NATURAL_OFFSETS[letters - 7 * octave]! + offset;
-}
-
-/** A step as a note token `etude.ts` reads, with its finger: `2u.1`. */
-function noteToken(step: number, finger: number): string {
-  const octave = Math.floor(step / 7);
-  const degree = step - 7 * octave + 1;
-  const marks = octave > 0 ? "u".repeat(octave) : "d".repeat(-octave);
-  return `${degree}${marks}.${finger}`;
-}
-
-/** One place the hand sits: four scale steps, and the finger on each. */
-interface Window {
-  steps: number[];
-  fingers: number[];
-}
-
 export interface ClimbResult {
   /** The etude, as `<Etude>`'s props — empty notes when there are errors. */
   etude: EtudeProps;
   /** How many times the figure is played. */
   figures: number;
   errors: string[];
-}
-
-/** The meter a rhythm is filed with, when it is one of the presets for this length. */
-export function presetMeter(rhythm: string, length: number): string | undefined {
-  const normalised = rhythm.trim().split(/\s+/).join(" ");
-  return rhythmsFor(length).find((preset) => preset.rhythm === normalised)?.meter;
 }
 
 /** The climb, written out as an etude. */
@@ -218,28 +177,22 @@ export function climbEtude(props: ClimbProps): ClimbResult {
     return { etude, figures: 0, errors };
   }
 
-  const root = instrument.rootOctave;
-  const at = (step: number) => stepSemitones(step, mode.rotation, root, offset);
-  const open = stringSemitones(instrument.strings[stringIndex]!);
-
-  // The first scale step above the open string: first position's first finger.
-  let first = -7 * 6;
-  while (at(first) <= open) first += 1;
+  const hand = handFor(instrument, mode, offset);
 
   const windows: Window[] = [];
   if (settings.open) {
-    if (at(first - 1) !== open) {
+    const openWindow = hand.windowAt(settings.string, OPEN_POSITION);
+    if (openWindow === null) {
       return {
         etude,
         figures: 0,
         errors: [`The open ${settings.string} string isn't in this key — start on a finger.`],
       };
     }
-    windows.push({ steps: [first - 1, first, first + 1, first + 2], fingers: [0, 1, 2, 3] });
+    windows.push(openWindow);
   }
   for (let position = from; position <= to; position++) {
-    const base = first + position - 1;
-    windows.push({ steps: [base, base + 1, base + 2, base + 3], fingers: [1, 2, 3, 4] });
+    windows.push(hand.windowAt(settings.string, position)!);
   }
 
   const play = (window: Window, figure: number[]) =>

@@ -45,14 +45,19 @@ Requires Node `>=22.12.0`.
 | Route | File |
 |---|---|
 | `/` | `src/pages/index.astro` |
-| `/music/`, `/music/{metronome,drone,vibrato,ear-training,etude-builder,abc-editor,ascending-and-descending-on-a-string}` | `src/pages/music/` |
+| `/music/`, `/music/{metronome,drone,vibrato,ear-training,etude-builder,abc-editor}` | `src/pages/music/` |
+| `/music/etudes/`, `/music/etudes/{ascending-and-descending-on-a-string,shift-isolation}` | `src/pages/music/etudes/` |
 | `/timers/`, `/timers/{timer,stopwatch,pomodoro,interval,meditation,noise}` | `src/pages/timers/` |
 | `/printables/`, `/printables/bookmark-calendar` (+ a page per year), `/printables/sketchbook` | `src/pages/printables/` |
 | `/printables/planner/`, `/printables/planner/{yearly,quarterly,monthly,weekly,week-at-a-glance,lists,index-sheet,habits,recurring,recurring-weekly,recurring-daily,budget,calories,mood,practice,japanese-kana,japanese-kanji}` | `src/pages/printables/planner/` |
 | `/offline` | `src/pages/offline.astro` |
 
-42 pages. Keep it that way: every page is precached by the service worker, so a
+44 pages. Keep it that way: every page is precached by the service worker, so a
 new one costs install size as well as attention.
+
+`/music/etudes/` is the etudes: a page per study, each a form over the props of
+the component that *is* that study. A new study is a page there, not a page
+under `/music/`.
 
 ## Architecture
 
@@ -92,7 +97,7 @@ of them should be a deliberate decision:
    other page *shows* something, while that page is used to *make* something, so the
    controls there are the product rather than a way around writing it down. An etude it
    has built opens in the ABC editor, which is the quiet version. The one other exception
-   is `/music/ascending-and-descending-on-a-string`, a single study whose variations
+   is `/music/etudes/ascending-and-descending-on-a-string`, a single study whose variations
    (figure, rhythm, bowing, string, key, positions) are the study, as an etude book's page
    of variants is — and every control there is a short select, not a text box.
 3. **Variation that is purely visual belongs in CSS.** Prefer setting a CSS custom
@@ -185,16 +190,51 @@ of it (`cae2bfb` and before) if any of it comes back.
   side: a figure of fingers
   (`1 3 2 4`) played in each position up one string, then backwards coming down. It
   writes an etude's fingered notes and hands them to `<Etude>`, so it is not a second
-  generator. Positions are diatonic (first position's first finger is the scale note just
-  above the open string; each position moves the hand one scale note); the figure is
+  generator. Positions are `positions.ts`'s, shared with `shift.ts`; the figure is
   ranks 1–4 within the hand's four notes, which is what lets "open string" add one window
   below first position (played 0 1 2 3) without changing the figure's length. A figure
   that reads the same backwards skips the top window on the way down. Violin and viola
   only — a cellist's hand and positions don't work this way.
+- `etudes/positions.ts` — **where a finger is**: the left hand on violin and viola as a
+  string, a position and a finger (a `Stop`), and the window of four scale steps under
+  the hand. This was `climb.ts`'s and is now shared, because a shift is two of these and
+  the rule for a shift's intermediate note is written in exactly those terms. Positions
+  are diatonic; **position 0 is the open string**, the window below first position, and
+  exists only when the open string is in the key. `handFor` resolves an instrument, a
+  mode and a key offset once and then answers every question about where a finger goes,
+  each with `null` rather than a throw, because the caller is the one with a message to
+  write. Violin and viola only, for the reason `climb.ts` already gave.
+- `etudes/shift.ts` — **shifting**, with `components/Shift.astro` as its interface and
+  `shift-mount.ts` as its browser side. In real music a shift is invisible; practising
+  one means breaking it open by sounding the note the sliding finger passes through, and
+  that extra note is what this writes. Two ways to carry the hand, and the whole rule is
+  `intermediateStop`, four lines: **old finger, old string** puts the intermediate on the
+  old string, with the old finger, in the *new* position; **new finger, new string** puts
+  it on the new string, with the new finger, in the *old* position. Going down is the
+  same function with `from` and `to` swapped, and gives a different note — which is why
+  it is a function and not something each etude writes out.
+
+  The other half is `withShifts`, and it is the reusable one: **the rhythm and the bowing
+  are stated over the *real* notes, and the intermediate is absorbed into the bow of the
+  note it slides with, taking half of that note's time.** So the bow sequence is never
+  altered by a shift (Nico's constraint), and because the stolen time comes out of the
+  intermediate's own side, the real notes keep their places in the bar — including when
+  the whole shift is slurred under one bow. `h h` with bowing `1` becomes `q q h` / `2 1`
+  for ofos and `h q q` / `1 2` for nfns, which is exactly how an etude book prints it.
+  A shift with one finger on one string is degenerate — the slide lands straight on its
+  target — and writes no intermediate rather than a repeated pitch.
+
+  `shiftEtude` is the shift-isolation etude: the shift, the shift back down, and a repeat
+  sign, because isolating a shift means practising it both ways several times. The pivot
+  note is written twice, once as the ascent's arrival and once as the descent's
+  departure, since each shift is a gesture with its own intermediate and its own bow. A
+  stop is one prop spelled `g1.3` — string, position, finger — rather than three, and
+  `g0.0` is the open string. Ladders of shifts are Nico's to write; don't build them.
 - `etudes/presets.ts` — rhythms and bowings **filed by figure length**, the way etude
   books print them: a rhythm has one value per note of the figure and declares its meter,
   a bowing's slurs divide the figure. Checked at module load, so a misfiled preset fails
-  the build. Standalone: used by the climb page, *not* wired into the builder.
+  the build. Standalone: used by the climb and shift pages, *not* wired into the
+  builder. The file under 2 is a shift's two real notes.
 - `abc-pitch.ts` / `abc-key.ts` — `abcPitch` writes the letter and octave marks for a note *n* letters above written middle C; `TONIC_SPELLINGS` mirrors abcjs's own unconfigurable key-signature spellings.
 
 #### Etudes
@@ -207,8 +247,8 @@ write etudes again — by hand, as `<Etude>` elements on pages of his own.
 
 `components/Etude.astro` renders one etude from **props that are the builder's
 fields**: `title`, `notes`, `rhythm`, `bowing`, `articulation`, `mode`, `key`,
-`instrument`, `octave`, `meter`, `tempo`, `length`, `bowMarks`, `startUpBow`, plus
-`audio`/`downloads` for the track. All optional; a written etude says only what makes
+`instrument`, `octave`, `meter`, `tempo`, `length`, `repeat`, `bowMarks`, `startUpBow`,
+plus `audio`/`downloads` for the track. All optional; a written etude says only what makes
 it itself:
 
 ```astro
@@ -216,7 +256,9 @@ it itself:
 ```
 
 `key` is a tonic in the etude's mode (`"D"` with Dorian is D Dorian) or a semitone
-offset. The etude is built at build time and **throws** if it does not build, so a bad
+offset. `repeat` closes the tune with `:|` and nothing else — in ABC a repeat with no
+opening sign goes back to the beginning, and the beginning is where an exercise repeats
+from. The etude is built at build time and **throws** if it does not build, so a bad
 etude fails `npm run build` rather than shipping a blank staff.
 
 **The builder is a form over these props, and must stay one.** It renders `<Etude id="etude"
@@ -405,7 +447,7 @@ The site is an installable, offline-capable PWA. No PWA library is used —
   `import.meta.env.PROD`, because `sw.js` only exists in a build. Test the PWA
   with `npm run build && npm run preview`, never with `npm run dev`.
 
-The whole site is precached (100 files, ~1.5 MB), so every page works offline after
+The whole site is precached (104 files, ~1.5 MB), so every page works offline after
 the first visit. `npm run build` prints the file count; check it when adding pages.
 Caching is network-first for navigations, cache-first for hashed `/_astro/` assets,
 and stale-while-revalidate for everything else same-origin. A navigation to a page

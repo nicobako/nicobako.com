@@ -1,0 +1,39 @@
+---
+// One shift, isolated, from its props.
+//
+// The props are `ShiftProps` from `music/etudes/shift.ts` — every one optional, so a page
+// says only what makes its shift itself. A stop is a string, a position and a finger:
+//
+//   <Shift from="d1.2" to="a3.4" key="D" method="nfns" />
+//
+// It writes the shift's notes, with the intermediate note the method asks for, and
+// renders them through `<Etude>` — so it is an etude like any other: built here, at build
+// time, and a shift that can't be built throws and fails `npm run build` rather than
+// shipping a blank staff.
+//
+// The page at /music/etudes/shift-isolation is a form over these same props: it renders
+// component with none (the defaults) and redraws it in the browser through `redrawShift`
+// in `music/etudes/shift-mount.ts` on every change.
+import Etude from "./Etude.astro";
+import { shiftEtude, type ShiftProps } from "../music/etudes/shift.ts";
+
+interface Props extends ShiftProps {
+  /** Whether the score gets a playback widget. */
+  audio?: boolean;
+  /** Whether the score can be downloaded as .abc, WAV and MIDI. */
+  downloads?: boolean;
+  /** For a page that redraws this shift, to find it again. */
+  id?: string;
+}
+
+const { audio = true, downloads = false, id, ...props } = Astro.props;
+
+const shift = shiftEtude(props);
+if (shift.errors.length > 0) {
+  throw new Error(`This shift can't be built: ${shift.errors.join(" ")}`);
+}
+---
+
+<div class="shift-etude" id={id} data-shift>
+  <Etude audio={audio} downloads={downloads} {...shift.etude} />
+</div>

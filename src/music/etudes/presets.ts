@@ -31,6 +31,7 @@ export interface RhythmPreset {
  * note of a figure is the one the hand moves on, and a long one is time to move.
  */
 export const RHYTHM_PRESETS: Record<number, RhythmPreset[]> = {
+  2: [{ rhythm: "h h", meter: "4/4" }],
   4: [
     { rhythm: "q q q q", meter: "4/4" },
     { rhythm: "e e e e", meter: "2/4" },
@@ -57,6 +58,7 @@ export const RHYTHM_PRESETS: Record<number, RhythmPreset[]> = {
  * next figure differently each time.
  */
 export const BOWING_PRESETS: Record<number, string[]> = {
+  2: ["1", "2"],
   4: ["1", "2", "4", "3 1", "1 3", "2 1 1", "1 1 2"],
   8: ["1", "2", "4", "8", "3 1", "1 3", "2 1 1", "1 1 2", "7 1"],
 };
@@ -69,6 +71,16 @@ export function rhythmsFor(length: number): RhythmPreset[] {
 /** The bowings for a figure of `length` notes; none when the book has no page for it. */
 export function bowingsFor(length: number): string[] {
   return BOWING_PRESETS[length] ?? [];
+}
+
+/**
+ * The meter a rhythm is filed with, when it is one of the presets for this length. A
+ * rhythm carries its meter here rather than on the page, so a page that offers these
+ * doesn't have to say which bar each one fills.
+ */
+export function presetMeter(rhythm: string, length: number): string | undefined {
+  const normalised = rhythm.trim().split(/\s+/).join(" ");
+  return rhythmsFor(length).find((preset) => preset.rhythm === normalised)?.meter;
 }
 
 // ---------------------------------------------------------------------------------------

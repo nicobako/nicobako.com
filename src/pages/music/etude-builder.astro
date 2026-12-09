@@ -189,6 +189,9 @@ const METERS = ["4/4", "3/4", "2/4", "6/8", "5/4"];
             checked={DEFAULTS.startUpBow}
           /> Start up-bow
         </label>
+        <label class="check">
+          <input id="repeat" type="checkbox" checked={DEFAULTS.repeat} /> Repeat
+        </label>
       </div>
     </details>
   </form>
@@ -466,6 +469,7 @@ const METERS = ["4/4", "3/4", "2/4", "6/8", "5/4"];
       meter: readValue("meter"),
       tempo: readNumber("tempo"),
       length: readNumber("length"),
+      repeat: checkbox("repeat").checked,
       bowMarks: checkbox("show-bowings").checked,
       startUpBow: checkbox("start-up-bow").checked,
     };
@@ -506,6 +510,7 @@ const METERS = ["4/4", "3/4", "2/4", "6/8", "5/4"];
     meter: writeMeter,
     tempo: (value) => writeValue("tempo", String(value)),
     length: (value) => writeValue("length", value > 0 ? String(value) : ""),
+    repeat: (value) => (checkbox("repeat").checked = value),
     bowMarks: (value) => (checkbox("show-bowings").checked = value),
     startUpBow: (value) => (checkbox("start-up-bow").checked = value),
   };

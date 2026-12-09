@@ -15,19 +15,19 @@
 // way to set them: the staff is the component, rendered at build time with no props (the
 // defaults) and redrawn in the browser through `redrawClimb` on every change, so it is
 // exactly what any page embedding the component with those props would show.
-import Layout from "../../layouts/Layout.astro";
-import AscendingDescending from "../../components/AscendingDescending.astro";
-import { KEYS, MODES } from "../../music/etudes/scale.ts";
-import { instrumentFor } from "../../music/etudes/tables/instruments.ts";
+import Layout from "../../../layouts/Layout.astro";
+import AscendingDescending from "../../../components/AscendingDescending.astro";
+import { KEYS, MODES } from "../../../music/etudes/scale.ts";
+import { instrumentFor } from "../../../music/etudes/tables/instruments.ts";
 import {
   CLIMB_DEFAULTS,
   CLIMB_INSTRUMENTS,
   FIGURES,
   HIGHEST_POSITION,
   stringNames,
-} from "../../music/etudes/climb.ts";
-import { bowingsFor, rhythmsFor } from "../../music/etudes/presets.ts";
-import { keyOffset } from "../../music/etudes/props.ts";
+} from "../../../music/etudes/climb.ts";
+import { bowingsFor, rhythmsFor } from "../../../music/etudes/presets.ts";
+import { keyOffset } from "../../../music/etudes/props.ts";
 
 const DEFAULTS = CLIMB_DEFAULTS;
 const figureLength = DEFAULTS.pattern.split(" ").length;
@@ -197,17 +197,17 @@ const defaultOffset = keyOffset(DEFAULTS.mode, DEFAULTS.key);
 </Layout>
 
 <script>
-  import { KEYS, type ModeSlug } from "../../music/etudes/scale.ts";
+  import { KEYS, type ModeSlug } from "../../../music/etudes/scale.ts";
   import {
     climbFromSearch,
     climbToSearch,
     stringNames,
     type ClimbInstrument,
     type ClimbProps,
-  } from "../../music/etudes/climb.ts";
-  import { bowingsFor, rhythmsFor } from "../../music/etudes/presets.ts";
-  import { keyOffset, toSearch } from "../../music/etudes/props.ts";
-  import { redrawClimb } from "../../music/etudes/climb-mount.ts";
+  } from "../../../music/etudes/climb.ts";
+  import { bowingsFor, rhythmsFor } from "../../../music/etudes/presets.ts";
+  import { keyOffset, toSearch } from "../../../music/etudes/props.ts";
+  import { redrawClimb } from "../../../music/etudes/climb-mount.ts";
 
   const form = document.getElementById("climb") as HTMLFormElement;
   const etudeEl = document.getElementById("etude")!;

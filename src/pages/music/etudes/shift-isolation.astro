@@ -1,0 +1,492 @@
+---
+// One shift, broken open, with the things that define it as controls. See
+// `music/etudes/shift.ts` for what a shift *is*; this page is a form over `ShiftProps`,
+// as the etude builder is a form over `<Etude>`'s props.
+//
+// **The page is a form over `<Shift>`'s props.** The controls are only a way to set them:
+// the staff is the component, rendered at build time with no props (the defaults) and
+// redrawn in the browser through `redrawShift` on every change, so it is exactly what any
+// page embedding the component with those props would show.
+//
+// A stop is three selects — string, position, finger — written into one prop, because a
+// note is one thing. "Open" is position 0, where the only finger is none.
+import Layout from "../../../layouts/Layout.astro";
+import Shift from "../../../components/Shift.astro";
+import { KEYS, MODES } from "../../../music/etudes/scale.ts";
+import { instrumentFor } from "../../../music/etudes/tables/instruments.ts";
+import {
+  parseStop,
+  SHIFT_DEFAULTS,
+  SHIFT_METHODS,
+  type ShiftMethod,
+} from "../../../music/etudes/shift.ts";
+import {
+  HIGHEST_POSITION,
+  OPEN_POSITION,
+  POSITION_INSTRUMENTS,
+  stringNames,
+} from "../../../music/etudes/positions.ts";
+import { bowingsFor, rhythmsFor } from "../../../music/etudes/presets.ts";
+import { keyOffset } from "../../../music/etudes/props.ts";
+
+const DEFAULTS = SHIFT_DEFAULTS;
+const defaultOffset = keyOffset(DEFAULTS.mode, DEFAULTS.key);
+const strings = stringNames(DEFAULTS.instrument);
+const positions = Array.from({ length: HIGHEST_POSITION }, (_, i) => i + 1);
+const fingers = [1, 2, 3, 4];
+
+// A shift's rhythm and bowing are stated over its two real notes; the intermediate takes
+// half of its own side, so the presets filed under two are what fits.
+const REAL_NOTES = 2;
+
+// Nico's own names for the two ways to carry the hand.
+const METHOD_NAMES: Record<ShiftMethod, string> = {
+  ofos: "Old finger, old string",
+  nfns: "New finger, new string",
+};
+
+const from = parseStop(DEFAULTS.from).stop!;
+const to = parseStop(DEFAULTS.to).stop!;
+const stops = [
+  { side: "from", label: "From", stop: from },
+  { side: "to", label: "To", stop: to },
+];
+---
+
+<Layout title={`${DEFAULTS.title} — Nico Bako`}>
+  <h1 class="no-print">{DEFAULTS.title}</h1>
+
+  <div class="etude-track">
+    <Shift id="etude" downloads />
+  </div>
+
+  <p id="errors" class="errors no-print" aria-live="polite"></p>
+
+  <form class="shift no-print" id="shift" autocomplete="off">
+    <div class="grid">
+      <div class="field">
+        <label for="method">Shift</label>
+        <select id="method" name="method">
+          {SHIFT_METHODS.map((method) => (
+            <option value={method} selected={method === DEFAULTS.method}>
+              {METHOD_NAMES[method]}
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
+
+    {stops.map(({ side, label, stop }) => (
+      <div class="grid">
+        <div class="field">
+          <label for={`${side}-string`}>{label} string</label>
+          <select id={`${side}-string`} name={`${side}String`}>
+            {strings.map((name) => (
+              <option value={name} selected={name === stop.string}>{name}</option>
+            ))}
+          </select>
+        </div>
+
+        <div class="field">
+          <label for={`${side}-position`}>{label} position</label>
+          <select id={`${side}-position`} name={`${side}Position`}>
+            <option value={OPEN_POSITION} selected={stop.position === OPEN_POSITION}>
+              Open
+            </option>
+            {positions.map((position) => (
+              <option value={position} selected={position === stop.position}>
+                {position}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div class="field">
+          <label for={`${side}-finger`}>{label} finger</label>
+          <select id={`${side}-finger`} name={`${side}Finger`}>
+            {fingers.map((finger) => (
+              <option value={finger} selected={finger === stop.finger}>{finger}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+    ))}
+
+    <div class="grid">
+      <div class="field">
+        <label for="instrument">Instrument</label>
+        <select id="instrument" name="instrument">
+          {POSITION_INSTRUMENTS.map((slug) => (
+            <option value={slug} selected={slug === DEFAULTS.instrument}>
+              {instrumentFor(slug).name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="mode">Mode</label>
+        <select id="mode" name="mode">
+          {MODES.map((mode) => (
+            <option value={mode.slug} selected={mode.slug === DEFAULTS.mode}>
+              {mode.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="key">Key</label>
+        <select id="key" name="key">
+          {KEYS[DEFAULTS.mode].map((key) => (
+            <option value={String(key.offset)} selected={key.offset === defaultOffset}>
+              {key.tonicName}
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="field">
+        <label for="rhythm">Rhythm</label>
+        <select id="rhythm" name="rhythm">
+          {rhythmsFor(REAL_NOTES).map((preset) => (
+            <option
+              value={preset.rhythm}
+              data-meter={preset.meter}
+              selected={preset.rhythm === DEFAULTS.rhythm}
+            >
+              {`${preset.rhythm}  (${preset.meter})`}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="bowing">Bowing</label>
+        <select id="bowing" name="bowing">
+          {bowingsFor(REAL_NOTES).map((bowing) => (
+            <option value={bowing} selected={bowing === DEFAULTS.bowing}>
+              {bowing}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="tempo">Tempo</label>
+        <input
+          id="tempo"
+          name="tempo"
+          type="number"
+          min="30"
+          max="208"
+          value={DEFAULTS.tempo}
+        />
+      </div>
+    </div>
+
+    <div class="checks">
+      <label class="check">
+        <input id="back" name="back" type="checkbox" checked={DEFAULTS.back} /> Shift
+        back down
+      </label>
+      <label class="check">
+        <input id="repeat" name="repeat" type="checkbox" checked={DEFAULTS.repeat} />
+        Repeat
+      </label>
+      <label class="check">
+        <input
+          id="bow-marks"
+          name="bowMarks"
+          type="checkbox"
+          checked={DEFAULTS.bowMarks}
+        /> Mark bow directions
+      </label>
+      <label class="check">
+        <input
+          id="start-up-bow"
+          name="startUpBow"
+          type="checkbox"
+          checked={DEFAULTS.startUpBow}
+        /> Start up-bow
+      </label>
+    </div>
+  </form>
+
+  <div class="actions no-print">
+    <a id="open-in-builder" href="/music/etude-builder">Open in Etude Builder</a>
+  </div>
+</Layout>
+
+<script>
+  import { KEYS, type ModeSlug } from "../../../music/etudes/scale.ts";
+  import {
+    parseStop,
+    shiftFromSearch,
+    shiftToSearch,
+    stopText,
+    type ShiftMethod,
+    type ShiftProps,
+  } from "../../../music/etudes/shift.ts";
+  import {
+    OPEN_POSITION,
+    stringNames,
+    type PositionInstrument,
+    type Stop,
+  } from "../../../music/etudes/positions.ts";
+  import { keyOffset, toSearch } from "../../../music/etudes/props.ts";
+  import { redrawShift } from "../../../music/etudes/shift-mount.ts";
+
+  const form = document.getElementById("shift") as HTMLFormElement;
+  const etudeEl = document.getElementById("etude")!;
+  const errorsEl = document.getElementById("errors")!;
+  const openInBuilder = document.getElementById(
+    "open-in-builder",
+  ) as HTMLAnchorElement;
+
+  const select = (name: string) =>
+    form.elements.namedItem(name) as HTMLSelectElement;
+  const input = (name: string) =>
+    form.elements.namedItem(name) as HTMLInputElement;
+
+  /**
+   * Replace a select's options, keeping its value when the new list still has it and
+   * falling back to the first option when it does not.
+   */
+  function fill(
+    control: HTMLSelectElement,
+    options: { value: string; label: string }[],
+    wanted: string,
+  ): void {
+    control.textContent = "";
+    for (const { value, label } of options) control.append(new Option(label, value));
+    control.value = options.some((option) => option.value === wanted)
+      ? wanted
+      : (options[0]?.value ?? "");
+  }
+
+  function fillStrings(side: "from" | "to", wanted: string): void {
+    const names = stringNames(select("instrument").value as PositionInstrument);
+    fill(
+      select(`${side}String`),
+      names.map((name) => ({ value: name, label: name })),
+      wanted,
+    );
+  }
+
+  /** The key list is per mode: the same twelve offsets, each named for its tonic. */
+  function fillKeys(offset: string): void {
+    const mode = select("mode").value as ModeSlug;
+    fill(
+      select("key"),
+      KEYS[mode].map((key) => ({ value: String(key.offset), label: key.tonicName })),
+      offset,
+    );
+  }
+
+  /**
+   * One stop out of its three selects. The open string is position 0, and the only
+   * finger it has is none — so the two say one thing and this is where they agree.
+   */
+  function readStop(side: "from" | "to"): string {
+    const position = Number(select(`${side}Position`).value);
+    return stopText({
+      string: select(`${side}String`).value,
+      position,
+      finger: position === OPEN_POSITION ? 0 : Number(select(`${side}Finger`).value),
+    });
+  }
+
+  function writeStop(side: "from" | "to", stop: Stop): void {
+    fillStrings(side, stop.string);
+    select(`${side}Position`).value = String(stop.position);
+    if (stop.finger > 0) select(`${side}Finger`).value = String(stop.finger);
+  }
+
+  function readProps(): ShiftProps {
+    const tempo = Number(input("tempo").value);
+    return {
+      method: select("method").value as ShiftMethod,
+      from: readStop("from"),
+      to: readStop("to"),
+      instrument: select("instrument").value as PositionInstrument,
+      mode: select("mode").value as ModeSlug,
+      key: Number(select("key").value),
+      rhythm: select("rhythm").value,
+      meter: select("rhythm").selectedOptions[0]?.dataset.meter,
+      bowing: select("bowing").value,
+      tempo: Number.isFinite(tempo) && tempo > 0 ? tempo : undefined,
+      back: input("back").checked,
+      repeat: input("repeat").checked,
+      bowMarks: input("bowMarks").checked,
+      startUpBow: input("startUpBow").checked,
+    };
+  }
+
+  /** A link's props into the form; anything it doesn't carry stays as the page opened. */
+  function writeProps(props: ShiftProps): void {
+    if (props.method !== undefined) select("method").value = props.method;
+    if (props.instrument !== undefined) select("instrument").value = props.instrument;
+    if (props.mode !== undefined) select("mode").value = props.mode;
+
+    const fromStop = props.from === undefined ? null : parseStop(props.from).stop;
+    const toStop = props.to === undefined ? null : parseStop(props.to).stop;
+    fillStrings("from", fromStop?.string ?? select("fromString").value);
+    fillStrings("to", toStop?.string ?? select("toString").value);
+    if (fromStop !== null) writeStop("from", fromStop);
+    if (toStop !== null) writeStop("to", toStop);
+
+    const mode = select("mode").value as ModeSlug;
+    const offset = props.key === undefined ? null : keyOffset(mode, props.key);
+    fillKeys(offset === null ? select("key").value : String(offset));
+
+    if (props.rhythm !== undefined) select("rhythm").value = props.rhythm;
+    if (props.bowing !== undefined) select("bowing").value = props.bowing;
+    if (props.tempo !== undefined) input("tempo").value = String(props.tempo);
+    if (props.back !== undefined) input("back").checked = props.back;
+    if (props.repeat !== undefined) input("repeat").checked = props.repeat;
+    if (props.bowMarks !== undefined) input("bowMarks").checked = props.bowMarks;
+    if (props.startUpBow !== undefined) input("startUpBow").checked = props.startUpBow;
+  }
+
+  /** A finger select means nothing on the open string, where there is no finger. */
+  function syncFingers(): void {
+    for (const side of ["from", "to"] as const) {
+      const open = Number(select(`${side}Position`).value) === OPEN_POSITION;
+      select(`${side}Finger`).disabled = open;
+    }
+  }
+
+  function render(): void {
+    const props = readProps();
+    const { shift, errors } = redrawShift(etudeEl, props);
+    errorsEl.textContent = errors.join("\n");
+    syncFingers();
+    if (errors.length > 0) return;
+
+    openInBuilder.href = `/music/etude-builder${toSearch(shift.etude)}`;
+    history.replaceState(null, "", `${location.pathname}${shiftToSearch(props)}`);
+  }
+
+  form.addEventListener("submit", (event) => event.preventDefault());
+
+  form.addEventListener("change", (event) => {
+    const target = event.target as HTMLElement;
+    if (target.id === "instrument") {
+      fillStrings("from", select("fromString").value);
+      fillStrings("to", select("toString").value);
+    }
+    if (target.id === "mode") fillKeys(select("key").value);
+    render();
+  });
+
+  form.addEventListener("input", (event) => {
+    if ((event.target as HTMLElement).id === "tempo") render();
+  });
+
+  writeProps(shiftFromSearch(location.search));
+  render();
+</script>
+
+<style>
+  /* The staff stays in view while the selects under it change, as on the builder. */
+  .etude-track {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    max-height: 60vh;
+    overflow-y: auto;
+    padding-bottom: 0.75rem;
+    border-bottom: 2px solid var(--border);
+    background: var(--bg);
+  }
+
+  .shift {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin-top: 1.5rem;
+  }
+
+  .grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+  }
+
+  .field {
+    display: flex;
+    flex: 1 1 7rem;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .field label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .field input,
+  .field select {
+    padding: 0.5rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+  }
+
+  .field select:disabled {
+    opacity: 0.5;
+  }
+
+  .checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.25rem;
+  }
+
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.9rem;
+    color: var(--text);
+  }
+
+  .errors {
+    margin: 0.75rem 0 0;
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    color: #c0392b;
+    white-space: pre-wrap;
+  }
+
+  .errors:empty {
+    display: none;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .errors {
+      color: #ff8a80;
+    }
+  }
+
+  .actions {
+    margin-top: 1.5rem;
+  }
+
+  @media print {
+    .etude-track {
+      position: static;
+      max-height: none;
+      overflow: visible;
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+  }
+</style>

@@ -118,6 +118,8 @@ export interface Etude {
   tempo: number;
   /** How many notes to generate, or null to run until the three patterns realign. */
   length: number | null;
+  /** Whether the tune is written under a repeat sign — played twice, as an exercise is. */
+  repeat: boolean;
   showBowings: boolean;
   startUpBow: boolean;
 }
@@ -149,6 +151,7 @@ const DEFAULTS: Omit<Etude, "title" | "slug"> = {
   meter: "4/4",
   tempo: 72,
   length: null,
+  repeat: false,
   showBowings: true,
   startUpBow: false,
 };
@@ -341,6 +344,29 @@ export function parseRhythm(input: string): { slots: RhythmSlot[]; errors: strin
 
   if (slots.length === 0 && errors.length === 0) errors.push("Add a rhythm.");
   return { slots, errors };
+}
+
+/**
+ * The same duration written half as long: `h` → `q`, `q.` → `e.`. Null when the half has
+ * no spelling — a 1/16 halves to a 1/32, which has no letter — and null for a triplet or
+ * a counted token, neither of which is one note.
+ *
+ * It lives here, beside `RHYTHM_UNITS`, because the rhythm vocabulary has one definition
+ * and everything that needs to divide a note has to ask the same table. `shift.ts` is the
+ * caller: breaking a shift open takes half of a note to make room for the intermediate.
+ */
+export function halveToken(token: string): string | null {
+  const match = RHYTHM_TOKEN.exec(token);
+  if (!match) return null;
+  const [, triplet, letter = "q", dot = "", digits = ""] = match;
+  if (triplet || digits !== "") return null;
+
+  const half = (RHYTHM_UNITS[letter]! * (dot ? 1.5 : 1)) / 2;
+  const letters = Object.entries(RHYTHM_UNITS);
+  const plain = letters.find(([, units]) => units === half);
+  if (plain) return plain[0];
+  const dotted = letters.find(([, units]) => units * 1.5 === half);
+  return dotted ? `${dotted[0]}.` : null;
 }
 
 export function parseBowing(input: string): { groups: number[]; errors: string[] } {
@@ -649,10 +675,14 @@ export function buildEtude(etude: Etude): BuildResult {
   if (barText !== "") body.push(barText);
 
   // Four bars to a line keeps the source readable and gives abcjs a sensible wrap.
+  // A repeat closes with `:|` instead of the final barline; with no `|:` to open it, which
+  // in ABC means "back to the beginning" — and the beginning is where an exercise repeats
+  // from, so there is nothing for an opening sign to say.
   const lines: string[] = [];
   for (let i = 0; i < body.length; i += 4) {
     const isLast = i + 4 >= body.length;
-    lines.push(body.slice(i, i + 4).join(" | ") + (isLast ? " |]" : " |"));
+    const end = isLast ? (etude.repeat ? " :|" : " |]") : " |";
+    lines.push(body.slice(i, i + 4).join(" | ") + end);
   }
 
   const title = etude.title.trim().replace(/[\r\n]+/g, " ") || "Etude";

@@ -56,6 +56,8 @@ export interface EtudeProps {
   tempo?: number;
   /** How many notes to write; by default, until the cycling lists line up again. */
   length?: number;
+  /** Whether the etude is written under a repeat sign. */
+  repeat?: boolean;
   /** Whether bow directions are marked at the start of each stroke. */
   bowMarks?: boolean;
   /** Whether the first stroke is an up-bow. */
@@ -95,6 +97,7 @@ export const ETUDE_DEFAULTS = {
   instrument: "violin",
   meter: "4/4",
   tempo: 52,
+  repeat: false,
   bowMarks: true,
   startUpBow: false,
 } satisfies Omit<Required<EtudeProps>, "octave" | "length">;
@@ -116,6 +119,7 @@ export const PARAM_NAMES: { [K in keyof EtudeProps]-?: string } = {
   meter: "meter",
   tempo: "tempo",
   length: "length",
+  repeat: "repeat",
   bowMarks: "bows",
   startUpBow: "up",
 };
@@ -198,6 +202,7 @@ export function etudeFromProps(props: EtudeProps): { etude: Etude; errors: strin
     meter: props.meter ?? ETUDE_DEFAULTS.meter,
     tempo: props.tempo ?? ETUDE_DEFAULTS.tempo,
     length: props.length !== undefined && props.length > 0 ? props.length : null,
+    repeat: props.repeat ?? ETUDE_DEFAULTS.repeat,
     showBowings: props.bowMarks ?? ETUDE_DEFAULTS.bowMarks,
     startUpBow: props.startUpBow ?? ETUDE_DEFAULTS.startUpBow,
   });
@@ -230,7 +235,7 @@ export function toSearch(props: EtudeProps): string {
   for (const prop of PROP_ORDER) {
     const value = props[prop];
     if (value === undefined || value === "") continue;
-    if (prop === "bowMarks" || prop === "startUpBow") {
+    if (prop === "bowMarks" || prop === "startUpBow" || prop === "repeat") {
       if (value !== ETUDE_DEFAULTS[prop]) params.set(PARAM_NAMES[prop], value ? "1" : "0");
       continue;
     }
@@ -293,6 +298,7 @@ export function fromSearch(search: string): EtudeProps {
     meter: get("meter") ?? undefined,
     tempo: numberParam(get("tempo")),
     length: numberParam(get("length")),
+    repeat: get("repeat") === null ? undefined : get("repeat") === "1",
     bowMarks: get("bowMarks") === null ? undefined : get("bowMarks") !== "0",
     startUpBow: get("startUpBow") === null ? undefined : get("startUpBow") === "1",
   };
