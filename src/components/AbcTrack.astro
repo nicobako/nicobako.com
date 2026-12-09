@@ -16,9 +16,11 @@ interface Props {
    * where a transport bar under each one is clutter.
    */
   audio?: boolean;
+  /** Whether to offer the tune as .abc, WAV and MIDI, folded away under one line. */
+  downloads?: boolean;
 }
 
-const { abcText, transposition = 0, audio = true } = Astro.props;
+const { abcText, transposition = 0, audio = true, downloads = false } = Astro.props;
 ---
 
 <section
@@ -33,6 +35,17 @@ const { abcText, transposition = 0, audio = true } = Astro.props;
   </div>
   <p class="abc-warnings no-print" data-warnings aria-live="polite"></p>
   <div class="abc-audio no-print" data-audio></div>
+  {downloads && (
+    <details class="abc-downloads no-print">
+      <summary>Download</summary>
+      <div class="abc-controls">
+        <button type="button" data-download-abc>.abc</button>
+        <button type="button" data-download-wav>WAV</button>
+        <button type="button" data-download-midi>MIDI</button>
+      </div>
+      <p class="abc-download-status" data-status aria-live="polite"></p>
+    </details>
+  )}
 </section>
 
 <script>
@@ -86,6 +99,41 @@ const { abcText, transposition = 0, audio = true } = Astro.props;
   .abc-audio {
     color: var(--muted);
     font-size: 0.9rem;
+  }
+
+  .abc-downloads summary {
+    font-size: 0.85rem;
+    color: var(--muted);
+    cursor: pointer;
+  }
+
+  .abc-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: 0.6rem;
+  }
+
+  .abc-controls button {
+    padding: 0.4rem 0.8rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+
+  .abc-controls button:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .abc-download-status {
+    min-height: 1.2em;
+    margin: 0.4rem 0 0;
+    font-size: 0.85rem;
+    color: var(--muted);
   }
 
   @media print {

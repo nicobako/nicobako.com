@@ -61,7 +61,7 @@ new one costs install size as well as attention.
 - `src/layouts/Layout.astro` — the HTML document shell. Accepts `title` and `description` props (with defaults). Composes `Header` + `Footer`, exposes `<slot />` for page content. Owns **all global CSS** via `<style is:global>`, including the design-token `:root` custom properties and their `prefers-color-scheme: dark` overrides.
 - `src/pages/*.astro` — each file is a route. Pages import `Layout` and pass content into its slot.
 - `src/site/navigation.ts` — the site's map of itself: `SECTIONS` (the list on the home page) and the path-label table a breadcrumb trail is written from. Both live here because a section's name in the list and its name in a trail are otherwise the same fact said twice. Neither carries a blurb — see the one rule. The home page styles `SECTIONS` as full-width menu rows (hairline between each, an arrow on the right), not cards, because a one-word label in a card reads as a card someone forgot to finish.
-- `src/components/` — shared UI pieces. `Header.astro` is the brand and a Share menu, and nothing else — **no section links and no off-site links**: the home page's list is the way into the site, and the breadcrumb every page carries is the way back out. The Share menu (Share…, Copy link, Print) is on every page because an installed PWA has no browser toolbar to do any of the three; Share… only appears where `navigator.share` exists. It is the only print, share or copy-link control on the site. `Footer.astro` renders the copyright line and the site's **one** link off itself, to GitHub — a pointer to the code fits in a line, so it does not need a page. `SimpleLink.astro` and `Link.astro` are small link primitives.
+- `src/components/` — shared UI pieces. `Header.astro` is the brand and a Share menu, and nothing else — **no section links and no off-site links**: the home page's list is the way into the site, and the breadcrumb every page carries is the way back out. The Share menu (Share…, Copy link, Print) is on every page because an installed PWA has no browser toolbar to do any of the three; Share… only appears where `navigator.share` exists. It is the only print, share or copy-link control on the site. `Footer.astro` renders the copyright line and the site's **one** link off itself, to GitHub — a pointer to the code fits in a line, so it does not need a page. `SimpleLink.astro` and `Link.astro` are small link primitives. `Etude.astro` is one etude from its props — see "The `<Etude>` component" below.
 
 ### Breadcrumbs
 
@@ -137,7 +137,7 @@ of it (`cae2bfb` and before) if any of it comes back.
 - `vibrato/vibrato.ts` — `Vibrato`, a sustained tone whose pitch swings *below* the note and back up to it, plus the `SPEEDS` and `WIDTHS` preset tables. The note is the ceiling of the swing rather than its centre, which is what vibrato actually is, so the modulation is two nodes and not one: a sine LFO scaled to half the width plus a constant offset of *minus* half the width, summed into `detune` so the swing lands in `[-width, 0]` cents. Width is in cents because a finger's travel is a distance: it means the same thing on every note. Settings live in the query string.
 - `ear-training/ear-training.ts` — derives the twenty-four keys from a tonic letter plus an accidental plus a mode (so a key is three values, not seven spellings), and returns the note pool for the selected octaves and the I–IV–V–I cadence that fixes the key. A key is described as all twelve semitones above its tonic, each marked diatonic or not, which is what lets the accidentals be a filter over one table rather than a second table. These tables are the only ones under `src/music/` that also reach the browser rather than resolving at build time, because the reader changes key while listening. Only *text* is rebuilt — the twelve answer buttons are markup, and both the solfège/letter choice and whether accidentals are in play are attributes (`data-labels`, `data-accidentals`) that CSS reads. Auto-play schedules each part from the length of the one before it, which the synth reports, so `setTimeout` only ever waits out silence. It answers by ear — `answerRun` climbs the notes in play from the tonic up to the question — and holds a screen wake lock while it runs.
 - `synth.ts` — `ToneSynth`, single notes, chords and melodies placed on the audio clock rather than held by hand the way `Drone` is. Used by the ear trainer.
-- `abc-track/abc-track.ts` — mounting logic for `components/AbcTrack.astro`, one self-contained tune: SVG notation plus abcjs's playback widget. Its only props are `abcText`, `transposition` and `audio`, because everything else abcjs understands is said in the ABC source itself. The source travels to the browser as data attributes and the component's `<script>` (hoisted and bundled once per page) hands it to abcjs. `transposition` shifts notation *and* playback: abcjs reads `visualTranspose` as a transposing-instrument offset and subtracts it back out of the MIDI, so the synth gets a matching `midiTranspose`. Playback fetches soundfonts from abcjs's CDN at first Play, so it is the one part of the site that needs the network even though the page itself is precached.
+- `abc-track/` — `track.ts` is `Track`, one rendered tune that can be redrawn (`update`): notation, warnings, playback, and whichever of the download buttons and transpose row its markup carries. The ABC editor keeps one per tune; `components/AbcTrack.astro` is one drawn at build time, mounted by `abc-track.ts`. The component's only props are `abcText`, `transposition`, `audio` and `downloads`, because everything else abcjs understands is said in the ABC source itself. The source travels to the browser as data attributes and the component's `<script>` (hoisted and bundled once per page) hands it to abcjs; a page that redraws a track later gets it with `trackFor(root)`, which mounts on demand so script order does not matter. `transposition` shifts notation *and* playback: abcjs reads `visualTranspose` as a transposing-instrument offset and subtracts it back out of the MIDI, so the synth gets a matching `midiTranspose`. Playback fetches soundfonts from abcjs's CDN at first Play, so it is the one part of the site that needs the network even though the page itself is precached.
 - `abc-editor/` — the ABC editor page's logic and its `localStorage` persistence.
 - `etudes/lanes.ts` — the etude builder's four axes as things you can *tap*: each lane's
   vocabulary as data, one token as a record rather than a string, and the writer that
@@ -146,6 +146,7 @@ of it (`cae2bfb` and before) if any of it comes back.
   something its own lane cannot parse. Data only; `components/EtudeLane.astro` maps a
   chip to an element and a keypress to `applyKey`, and `keyState` is read back out of the
   token so a keypad cannot disagree with the chip it is editing.
+- `etudes/props.ts`, `etudes/mount.ts` — the `<Etude>` component's interface and its browser side; see "The `<Etude>` component" below.
 - `etudes/shelf.ts` — the builder's saved etudes, in `localStorage`. An etude is already a
   URL, so what is stored is a name and a query string and nothing else; every call is
   wrapped against a browser that throws on `localStorage`, and a shelf that cannot be read
@@ -154,12 +155,38 @@ of it (`cae2bfb` and before) if any of it comes back.
 
 #### Etudes
 
-`src/music/etudes/` is now **data for the etude builder**, not a page generator.
-The 418 pre-generated etude pages are gone; what survives is the model, and Nico
-intends to extend the presets.
+`src/music/etudes/` is the etude model, and **`<Etude>` is its interface**. The 418
+pre-generated etude pages are gone; what survives is the model, and Nico intends to
+write etudes again — by hand, as `<Etude>` elements on pages of his own.
+
+##### The `<Etude>` component
+
+`components/Etude.astro` renders one etude from **props that are the builder's
+fields**: `title`, `notes`, `rhythm`, `bowing`, `articulation`, `mode`, `key`,
+`instrument`, `octave`, `meter`, `tempo`, `length`, `bowMarks`, `startUpBow`, plus
+`audio`/`downloads` for the track. All optional; a written etude says only what makes
+it itself:
+
+```astro
+<Etude notes="1 3 5 1u" rhythm="e" bowing="2" mode="dorian" key="D" />
+```
+
+`key` is a tonic in the etude's mode (`"D"` with Dorian is D Dorian) or a semitone
+offset. The etude is built at build time and **throws** if it does not build, so a bad
+etude fails `npm run build` rather than shipping a blank staff.
+
+**The builder is a form over these props, and must stay one.** It renders `<Etude id="etude"
+downloads />` and redraws that same component in the browser (`etudes/mount.ts`). The
+interface lives in one place, `etudes/props.ts`: `EtudeProps`, `ETUDE_DEFAULTS` (what the
+builder opens on), `buildFromProps` (what both sides build with), `toSearch`/`fromSearch`
+(the builder's query string, legacy links included) and `componentSource` (the builder's
+"Copy as component", which writes the `<Etude … />` for what is on screen, defaults left
+out). To change the interface, change `EtudeProps` and run `npm run check`: `EtudeSettings`
+and `PARAM_NAMES` make a new prop a type error in the defaults, in `fromSearch`, and in the
+builder's `readSettings` and `WRITERS` until each has handled it.
 
 - `scale.ts` — the seven diatonic modes, as **rotations** of one parent scale rather than sets of intervals over a fixed tonic: the mode decides which letter degree 1 sits on (Ionian C, Dorian D, Aeolian A), so every unaltered degree is a white key, the tune is always written `K:C`, and there is no table of semitone offsets or key signatures per mode. `KEYS` resolves all 7 × 12 keys at build time, and each label comes from the *parent major* at that offset so the page and the staff can never disagree.
-- `etude.ts` — what an etude *is*, and the generator that turns one into ABC. Notes, rhythm and bowing cycle independently and the tune runs until they realign (`cycleLength`), which is the whole premise: five notes against a rhythm of three against a bowing of two do not repeat for thirty notes. A **finger is part of its note**, written after it — `3.2` is degree 3, second finger. The notes are spelled for a phone keyboard: digits, letters, `.` and `,` only — `u`/`d` after a degree for an octave up or down, `s`/`b` in front for sharp or flat, `,` to join a double stop (`1.1,3.3`). Parsing is case-insensitive, since a phone capitalises the first letter of a field. `fromLegacyNotes` respells the old `1'`/`7,`/`1+3` syntax so bookmarked builder links still open. The **key** is a transposition handed to abcjs and picks a pitch *class* only; the **root octave** is the register the music is written in — keeping those apart is what lets changing the key never move the octave. The **articulation** cycles with the other axes, and is optional. A token that is a *word* may carry a trailing repeat count (`q14 h`), unambiguous because a rhythm letter is not a number; each count is capped at `MAX_NOTES` where it is read. A *leading* `3` on a rhythm token makes a triplet, expanded at parse time into one slot per note so nothing downstream knows about tuplets. A slot carries the duration it is *written* at and, separately, the time it *takes*, counted in thirds of a unit so a triplet member's two-thirds stays a whole number. `defineEtude` fills every default. The clef is one token on the key line and nothing more: in ABC a letter names an absolute pitch whatever clef is in force, which is the entire viola and cello story.
+- `etude.ts` — what an etude *is*, and the generator that turns one into ABC. Notes, rhythm and bowing cycle independently and the tune runs until they realign (`cycleLength`), which is the whole premise: five notes against a rhythm of three against a bowing of two do not repeat for thirty notes. A **finger is part of its note**, written after it — `3.2` is degree 3, second finger. The notes are spelled for a phone keyboard: digits, letters, `.` and `,` only — `u`/`d` after a degree for an octave up or down, `s`/`b` in front for sharp or flat, `,` to join a double stop (`1.1,3.3`). Parsing is case-insensitive, since a phone capitalises the first letter of a field. `fromLegacyNotes` respells the old `1'`/`7,`/`1+3` syntax so bookmarked builder links still open. The **key** is a transposition handed to abcjs and picks a pitch *class* only; the **root octave** is the register the music is written in — keeping those apart is what lets changing the key never move the octave. The **articulation** cycles with the other axes, and is optional. A token that is a *word* may carry a trailing repeat count (`q14 h`), unambiguous because a rhythm letter is not a number; each count is capped at `MAX_NOTES` where it is read. A *leading* `3` on a rhythm token makes a triplet, expanded at parse time into one slot per note so nothing downstream knows about tuplets. A slot carries the duration it is *written* at and, separately, the time it *takes*, counted in thirds of a unit so a triplet member's two-thirds stays a whole number. `defineEtude` fills the generator's defaults; the ones a person sees are `ETUDE_DEFAULTS` in `props.ts`. The clef is one token on the key line and nothing more: in ABC a letter names an absolute pitch whatever clef is in force, which is the entire viola and cello story.
 - `tables/` — the vocabularies the model and the keypads are built from, and nothing more. `instruments.ts`: an `Instrument` is violin, viola or cello — a clef, a default root octave, the open strings and the range the check reads. `rhythms.ts`: the five letters and their words, which is what the rhythm lane's keys are labelled with; `etude.ts` owns what each is *worth*. `articulations.ts`: the twelve techniques, two layers because **a symbol cannot name a bow stroke** — a dot is staccato on the string, spiccato off it or sautillé faster still — so each `Technique` declares the decoration drawn on every note *and* the short instruction written once above the run. **Fingerings are not a table**: a finger only means something against a particular note, so it is written on the note.
 
 ### What isn't in the etude code any more
@@ -177,9 +204,10 @@ so it isn't rebuilt:
 - The descriptions were the last body of prose on the site that wasn't his.
 
 So: **don't re-add a preset table, a `Fill…` picker, a presets page, or
-descriptions and blurbs on the tables that remain.** The builder's own
-`LANE_DEFAULTS` is the one pattern in the code, because a tool has to open on
-something playable. Git history has the lot (`f4af6f4` and before) if any of it
+descriptions and blurbs on the tables that remain.** `ETUDE_DEFAULTS` in
+`props.ts` is the one pattern in the code, because a tool has to open on
+something playable. Etudes Nico writes by hand as `<Etude>` elements are his, and
+are the intended way back for presets; don't write them for him. Git history has the lot (`f4af6f4` and before) if any of it
 comes back.
 
 ### Printables subsystem

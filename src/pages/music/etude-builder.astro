@@ -9,35 +9,30 @@
 // This is the one page on the site with a lot of client-side script, and deliberately so:
 // every other page *shows* something, while this one is used to *make* something. A built
 // etude can be opened in the ABC editor, which is the quiet version of the same thing.
+//
+// **The builder is a form over `<Etude>`'s props.** The staff is the `Etude` component,
+// rendered here with no props — which is to say the defaults — and redrawn in the browser
+// through `music/etudes/mount.ts` on every change. Every field is one prop from
+// `music/etudes/props.ts`, the form opens on `ETUDE_DEFAULTS`, the query string is that
+// module's `toSearch`, and "Copy as component" writes the `<Etude … />` a page would need to
+// show the same thing. So nothing about what an etude *is* lives on this page, and a prop
+// added to the component does not compile here until the form has a field for it (see
+// `readSettings` and `WRITERS` in the script).
 import Layout from "../../layouts/Layout.astro";
+import Etude from "../../components/Etude.astro";
 import EtudeLane from "../../components/EtudeLane.astro";
 import { KEYS, MODES } from "../../music/etudes/scale.ts";
 import { INSTRUMENTS } from "../../music/etudes/tables/instruments.ts";
-import { LANES, type LaneId } from "../../music/etudes/lanes.ts";
+import { LANES } from "../../music/etudes/lanes.ts";
+import { ETUDE_DEFAULTS, instrumentOf } from "../../music/etudes/props.ts";
 
-// The starting etude: a scale up and down, plainly bowed, so the page opens on something
-// playable and the drift is something you do to it rather than something it arrives with.
-const LANE_DEFAULTS: Record<LaneId, string> = {
-  notes: "1 2 3 4 5 6 7 1u 7 6 5 4 3 2",
-  rhythm: "q",
-  bowing: "1",
-  articulation: "",
-};
-
-const DEFAULTS = {
-  title: "Etude",
-  mode: "ionian",
-  key: "0",
-  instrument: "violin",
-  octave: "4",
-  meter: "4/4",
-  tempo: 52,
-};
+const DEFAULTS = ETUDE_DEFAULTS;
+const DEFAULT_OCTAVE = instrumentOf(DEFAULTS)!.rootOctave;
 
 // The key options are per mode, so the page renders the default mode's and the script
 // relabels them when the mode changes. Every mode has the same twelve offsets, in the
 // same order, which is what lets the labels be rewritten without touching the values.
-const DEFAULT_KEYS = KEYS[DEFAULTS.mode as keyof typeof KEYS];
+const DEFAULT_KEYS = KEYS[DEFAULTS.mode];
 
 const METERS = ["4/4", "3/4", "2/4", "6/8", "5/4"];
 ---
@@ -52,7 +47,9 @@ const METERS = ["4/4", "3/4", "2/4", "6/8", "5/4"];
     </button>
   </div>
 
-  <div id="etude-track" class="etude-track"></div>
+  <div class="etude-track">
+    <Etude id="etude" downloads />
+  </div>
 
   <p id="errors" class="errors no-print" aria-live="polite"></p>
 
@@ -83,7 +80,7 @@ const METERS = ["4/4", "3/4", "2/4", "6/8", "5/4"];
               type="radio"
               name="key"
               value={String(key.offset)}
-              checked={String(key.offset) === DEFAULTS.key}
+              checked={key.offset === DEFAULTS.key}
             />
             <span data-key-label>{key.label}</span>
           </label>
@@ -93,7 +90,7 @@ const METERS = ["4/4", "3/4", "2/4", "6/8", "5/4"];
 
     <div class="lanes">
       {LANES.map((lane) => (
-        <EtudeLane lane={lane} value={LANE_DEFAULTS[lane.id]} />
+        <EtudeLane lane={lane} value={DEFAULTS[lane.id]} />
       ))}
     </div>
 
@@ -143,7 +140,7 @@ const METERS = ["4/4", "3/4", "2/4", "6/8", "5/4"];
             type="number"
             min="1"
             max="6"
-            value={DEFAULTS.octave}
+            value={DEFAULT_OCTAVE}
           />
         </div>
 
@@ -178,11 +175,19 @@ const METERS = ["4/4", "3/4", "2/4", "6/8", "5/4"];
 
       <div class="checks">
         <label class="check">
-          <input id="show-bowings" type="checkbox" checked /> Mark bow
+          <input
+            id="show-bowings"
+            type="checkbox"
+            checked={DEFAULTS.bowMarks}
+          /> Mark bow
           directions
         </label>
         <label class="check">
-          <input id="start-up-bow" type="checkbox" /> Start up-bow
+          <input
+            id="start-up-bow"
+            type="checkbox"
+            checked={DEFAULTS.startUpBow}
+          /> Start up-bow
         </label>
       </div>
     </details>
@@ -192,39 +197,13 @@ const METERS = ["4/4", "3/4", "2/4", "6/8", "5/4"];
     <a id="open-in-editor" href="/music/abc-editor">
       Open in ABC editor
     </a>
+    <button type="button" id="copy-component">Copy as component</button>
+    <span id="copy-status" class="copy-status" aria-live="polite"></span>
   </div>
-
-  <template id="track-template">
-    <section class="abc-track">
-      <div class="abc-notation-wrap">
-        <div class="abc-notation" data-notation></div>
-      </div>
-      <div class="abc-warnings no-print" data-warnings aria-live="polite"></div>
-      <div class="abc-audio no-print" data-audio></div>
-      <details class="abc-downloads no-print">
-        <summary>Download</summary>
-        <div class="abc-controls">
-          <button type="button" data-download-abc>
-            .abc
-          </button>
-          <button type="button" data-download-wav>
-            WAV
-          </button>
-          <button type="button" data-download-midi>
-            MIDI
-          </button>
-        </div>
-        <p class="abc-download-status" data-status aria-live="polite"></p>
-      </details>
-    </section>
-  </template>
 </Layout>
 
 <script>
   import {
-    buildEtude,
-    defineEtude,
-    fromLegacyNotes,
     parseArticulation,
     parseBowing,
     parseNotes,
@@ -233,7 +212,10 @@ const METERS = ["4/4", "3/4", "2/4", "6/8", "5/4"];
     type Etude,
   } from "../../music/etudes/etude.ts";
   import { KEYS, type ModeSlug } from "../../music/etudes/scale.ts";
-  import { instrumentFor } from "../../music/etudes/tables/instruments.ts";
+  import {
+    instrumentFor,
+    type InstrumentSlug,
+  } from "../../music/etudes/tables/instruments.ts";
   import { pitchName } from "../../music/abc-pitch.ts";
   import {
     LANES,
@@ -255,7 +237,15 @@ const METERS = ["4/4", "3/4", "2/4", "6/8", "5/4"];
     saveEtude,
     type SavedEtude,
   } from "../../music/etudes/shelf.ts";
-  import { AbcEditor } from "../../music/abc-editor/abc-editor.ts";
+  import {
+    componentSource,
+    fromSearch,
+    keyOffset,
+    toSearch,
+    type EtudeProps,
+    type EtudeSettings,
+  } from "../../music/etudes/props.ts";
+  import { redrawEtude } from "../../music/etudes/mount.ts";
 
   const form = document.getElementById("builder") as HTMLFormElement;
   const errorsEl = document.getElementById("errors")!;
@@ -265,6 +255,8 @@ const METERS = ["4/4", "3/4", "2/4", "6/8", "5/4"];
   const openInEditor = document.getElementById(
     "open-in-editor",
   ) as HTMLAnchorElement;
+  const etudeEl = document.getElementById("etude")!;
+  const copyStatus = document.getElementById("copy-status")!;
 
   /**
    * Every field by name, radio groups included.
@@ -287,24 +279,6 @@ const METERS = ["4/4", "3/4", "2/4", "6/8", "5/4"];
 
   const checkbox = (id: string) =>
     document.getElementById(id) as HTMLInputElement;
-
-  // Which URL parameter restores into which control. The builder's state is small and
-  // flat, so the query string is the whole store — no second copy to fall out of sync,
-  // and a saved etude on the shelf is nothing but one of these strings.
-  const PARAMS = [
-    "title",
-    "notes",
-    "rhythm",
-    "bowing",
-    "articulation",
-    "mode",
-    "key",
-    "instrument",
-    "octave",
-    "meter",
-    "tempo",
-    "length",
-  ];
 
   const laneSections = new Map<LaneId, HTMLElement>();
   for (const section of form.querySelectorAll<HTMLElement>("[data-lane]")) {
@@ -464,26 +438,93 @@ const METERS = ["4/4", "3/4", "2/4", "6/8", "5/4"];
       });
   }
 
-  function readEtude(): Etude {
-    const length = Number(readValue("length"));
-    // The clef is the instrument's; nothing else about the instrument reaches the
-    // generator, because the register is the root octave and that is set on its own.
-    return defineEtude({
+  /** A number box, or nothing when it is empty — which is how "auto" is said. */
+  function readNumber(name: string): number | undefined {
+    const value = readValue(name).trim();
+    if (value === "") return undefined;
+    const number = Number(value);
+    return Number.isFinite(number) ? number : undefined;
+  }
+
+  /**
+   * The form, as `<Etude>`'s props.
+   *
+   * Typed as `EtudeSettings` — every prop a required key — so a prop added to the
+   * component is a type error here until the form says what it holds for it.
+   */
+  function readSettings(): EtudeSettings {
+    return {
       title: readValue("title"),
       notes: laneInput("notes").value,
       rhythm: laneInput("rhythm").value,
       bowing: laneInput("bowing").value,
       articulation: laneInput("articulation").value,
       mode: readValue("mode") as ModeSlug,
-      keyOffset: Number(readValue("key")) || 0,
-      clef: instrumentFor(readValue("instrument")).clef,
-      rootOctave: Number(readValue("octave")) || 4,
+      key: Number(readValue("key")) || 0,
+      instrument: readValue("instrument") as InstrumentSlug,
+      octave: readNumber("octave"),
       meter: readValue("meter"),
-      tempo: Number(readValue("tempo")) || 72,
-      length: Number.isFinite(length) && length > 0 ? length : null,
-      showBowings: checkbox("show-bowings").checked,
+      tempo: readNumber("tempo"),
+      length: readNumber("length"),
+      bowMarks: checkbox("show-bowings").checked,
       startUpBow: checkbox("start-up-bow").checked,
-    });
+    };
+  }
+
+  /** A meter the select has no option for — a hand-written link's — gets one. */
+  function writeMeter(meter: string): void {
+    const select = form.elements.namedItem("meter") as HTMLSelectElement;
+    if (![...select.options].some((option) => option.value === meter)) {
+      select.append(new Option(meter, meter));
+    }
+    select.value = meter;
+  }
+
+  /**
+   * How each prop gets into the form: the other half of `readSettings`, and a record over
+   * the same keys, so it too is a type error until a new prop has a field.
+   */
+  const WRITERS: {
+    [K in keyof EtudeProps]-?: (
+      value: NonNullable<EtudeProps[K]>,
+      props: EtudeProps,
+    ) => void;
+  } = {
+    title: (value) => writeValue("title", value),
+    notes: (value) => (laneInput("notes").value = value),
+    rhythm: (value) => (laneInput("rhythm").value = value),
+    bowing: (value) => (laneInput("bowing").value = value),
+    articulation: (value) => (laneInput("articulation").value = value),
+    mode: (value) => writeValue("mode", value),
+    // A key may be a tonic name, which only means something in its mode.
+    key: (value, props) => {
+      const offset = keyOffset(props.mode ?? (readValue("mode") as ModeSlug), value);
+      if (offset !== null) writeValue("key", String(offset));
+    },
+    instrument: (value) => writeValue("instrument", value),
+    octave: (value) => writeValue("octave", String(value)),
+    meter: writeMeter,
+    tempo: (value) => writeValue("tempo", String(value)),
+    length: (value) => writeValue("length", value > 0 ? String(value) : ""),
+    bowMarks: (value) => (checkbox("show-bowings").checked = value),
+    startUpBow: (value) => (checkbox("start-up-bow").checked = value),
+  };
+
+  /**
+   * Put props into the form. Only the props given are written, so a link that carries
+   * some fields leaves the rest on the defaults the page opened with. An instrument with
+   * no octave of its own brings its register, as choosing it in the select does.
+   */
+  function writeSettings(props: EtudeProps): void {
+    for (const prop of Object.keys(WRITERS) as (keyof EtudeProps)[]) {
+      const value = props[prop];
+      if (value === undefined) continue;
+      (WRITERS[prop] as (value: unknown, props: EtudeProps) => void)(value, props);
+    }
+    if (props.instrument !== undefined && props.octave === undefined) {
+      writeValue("octave", String(instrumentFor(props.instrument).rootOctave));
+    }
+    relabelKeys();
   }
 
   /**
@@ -529,68 +570,11 @@ const METERS = ["4/4", "3/4", "2/4", "6/8", "5/4"];
     }
   }
 
-  function restoreFromUrl(): void {
-    const params = new URLSearchParams(location.search);
-
-    // Modes used to be parallel — major and minor on one tonic — and are now rotations
-    // of one parent scale. Aeolian *is* natural minor, so an old link keeps its sound:
-    // written on A at root 3 and transposed up a minor third, the tonic lands on the
-    // same C it always did. Only applied when the link carries no key of its own.
-    const legacy = params.get("mode");
-    if ((legacy === "major" || legacy === "minor") && !params.has("key")) {
-      params.set("mode", legacy === "major" ? "ionian" : "aeolian");
-      params.set("key", legacy === "major" ? "0" : "3");
-      params.set("octave", legacy === "major" ? "4" : "3");
-    }
-
-    if (params.has("mode")) writeValue("mode", params.get("mode")!);
-    relabelKeys();
-
-    // Notes used to be spelled `1'`, `7,` and `1+3`, with the fingers in a field of their
-    // own. A bookmark is an etude, so an old one is respelled — fingers moved onto the
-    // notes — rather than left to fail.
-    const notes = params.get("notes");
-    if (
-      notes !== null &&
-      (params.has("fingering") || parseNotes(notes).errors.length > 0)
-    ) {
-      const respelled = fromLegacyNotes(notes, params.get("fingering") ?? "");
-      if (respelled !== null) params.set("notes", respelled);
-    }
-
-    for (const name of PARAMS) {
-      const value = params.get(name);
-      if (value !== null) writeValue(name, value);
-    }
-    if (params.has("bows")) {
-      checkbox("show-bowings").checked = params.get("bows") !== "0";
-    }
-    if (params.has("up")) {
-      checkbox("start-up-bow").checked = params.get("up") === "1";
-    }
-  }
-
-  function writeUrl(etude: Etude): void {
-    const url = new URL(location.href);
-    url.search = "";
-    for (const name of PARAMS) {
-      const value = readValue(name);
-      if (value !== "") url.searchParams.set(name, value);
-    }
-    if (!etude.showBowings) url.searchParams.set("bows", "0");
-    if (etude.startUpBow) url.searchParams.set("up", "1");
-    history.replaceState(null, "", url);
-  }
-
-  const editor = new AbcEditor({
-    container: document.getElementById("etude-track")!,
-    template: document.getElementById("track-template") as HTMLTemplateElement,
-  });
-
   function render(): void {
-    const etude = readEtude();
-    const result = buildEtude(etude);
-    renderSetupSummary(etude);
+    const settings = readSettings();
+    copyStatus.textContent = "";
+    const result = redrawEtude(etudeEl, settings);
+    renderSetupSummary(result.etude);
 
     // A lane's own errors are shown under that lane, so this line is left with the ones
     // that belong to no single lane: the range and the meter.
@@ -611,10 +595,11 @@ const METERS = ["4/4", "3/4", "2/4", "6/8", "5/4"];
     }`;
 
     // The key is a transposition rather than something written into the source, so it
-    // reaches the track as its base offset.
-    editor.render(result.abc, result.transposition);
+    // reaches the editor as its base offset.
     openInEditor.href = `/music/abc-editor?tune=${encodeURIComponent(result.abc)}&transpose=${result.transposition}`;
-    writeUrl(etude);
+    // The query string is the whole store — no second copy to fall out of sync, and a
+    // saved etude on the shelf is nothing but one of these strings.
+    history.replaceState(null, "", `${location.pathname}${toSearch(settings)}`);
   }
 
   // Nothing here submits: the etude is the query string, written on every change.
@@ -778,7 +763,17 @@ const METERS = ["4/4", "3/4", "2/4", "6/8", "5/4"];
     renderShelf(removeSaved(forget.dataset.forget!));
   });
 
-  restoreFromUrl();
+  document
+    .getElementById("copy-component")!
+    .addEventListener("click", () => {
+      const source = componentSource(readSettings());
+      navigator.clipboard.writeText(source).then(
+        () => (copyStatus.textContent = "Copied"),
+        () => (copyStatus.textContent = "Couldn't copy"),
+      );
+    });
+
+  writeSettings(fromSearch(location.search));
   renderLanes();
   renderShelf(listSaved());
   render();
@@ -831,7 +826,8 @@ const METERS = ["4/4", "3/4", "2/4", "6/8", "5/4"];
     color: var(--accent);
   }
 
-  #save {
+  #save,
+  #copy-component {
     padding: 0.35rem 0.8rem;
     border: 1px solid var(--border);
     border-radius: 6px;
@@ -841,7 +837,8 @@ const METERS = ["4/4", "3/4", "2/4", "6/8", "5/4"];
     cursor: pointer;
   }
 
-  #save:hover {
+  #save:hover,
+  #copy-component:hover {
     border-color: var(--accent);
     color: var(--accent);
   }
@@ -1060,74 +1057,7 @@ const METERS = ["4/4", "3/4", "2/4", "6/8", "5/4"];
     margin-top: 1.5rem;
   }
 
-  .etude-track :global(.abc-track) {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-  }
-
-  .etude-track :global(.abc-notation-wrap) {
-    overflow-x: auto;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    background: var(--bg);
-    padding: 0.5rem 0.75rem;
-  }
-
-  .etude-track :global(.abc-notation) {
-    color: var(--text);
-    min-width: max-content;
-  }
-
-  .etude-track :global(.abc-warnings) {
-    font-family: var(--font-mono);
-    font-size: 0.85rem;
-    color: #c0392b;
-    white-space: pre-wrap;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    .etude-track :global(.abc-warnings) {
-      color: #ff8a80;
-    }
-  }
-
-  .etude-track :global(.abc-audio) {
-    color: var(--muted);
-    font-size: 0.9rem;
-  }
-
-  .etude-track :global(.abc-downloads summary) {
-    font-size: 0.85rem;
-    color: var(--muted);
-    cursor: pointer;
-  }
-
-  .etude-track :global(.abc-controls) {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem;
-    margin-top: 0.6rem;
-  }
-
-  .etude-track :global(.abc-controls button) {
-    padding: 0.4rem 0.8rem;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    background: var(--surface);
-    color: var(--text);
-    font-size: 0.85rem;
-    cursor: pointer;
-  }
-
-  .etude-track :global(.abc-controls button:hover) {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-
-  .etude-track :global(.abc-download-status) {
-    min-height: 1.2em;
-    margin: 0.4rem 0 0;
+  .copy-status {
     font-size: 0.85rem;
     color: var(--muted);
   }
@@ -1139,12 +1069,6 @@ const METERS = ["4/4", "3/4", "2/4", "6/8", "5/4"];
       overflow: visible;
       padding-bottom: 0;
       border-bottom: none;
-    }
-
-    .etude-track :global(.abc-notation-wrap) {
-      border: none;
-      padding: 0;
-      overflow: visible;
     }
   }
 </style>

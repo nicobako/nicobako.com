@@ -1,0 +1,46 @@
+---
+// One etude, from its props.
+//
+// The props are the builder's fields, and `music/etudes/props.ts` is where they are
+// defined — read it for what each one takes. Every prop is optional, so a written etude
+// says only what makes it itself:
+//
+//   <Etude title="Thirds" notes="1 3 2 4 3 5 4 6" rhythm="e" bowing="2" />
+//
+// The etude is built here, at build time, so a page of them ships notation and no
+// generator. A build error rather than an empty staff is the point of the throw: an
+// etude whose lists don't parse, or that walks off its instrument, is a mistake in the
+// page and should not ship as a blank staff.
+//
+// The builder renders this same component and redraws it in the browser through
+// `music/etudes/mount.ts`, so the builder cannot show an etude this would not.
+import AbcTrack from "./AbcTrack.astro";
+import { buildFromProps, type EtudeProps } from "../music/etudes/props.ts";
+
+interface Props extends EtudeProps {
+  /** Whether the score gets a playback widget. */
+  audio?: boolean;
+  /** Whether the score can be downloaded as .abc, WAV and MIDI. */
+  downloads?: boolean;
+  /** For a page that redraws this etude, to find it again. */
+  id?: string;
+}
+
+const { audio = true, downloads = false, id, ...props } = Astro.props;
+
+const result = buildFromProps(props);
+if (result.errors.length > 0) {
+  throw new Error(
+    `Etude "${result.etude.title}" can't be built: ${result.errors.join(" ")}`,
+  );
+}
+---
+
+<div class="etude" id={id} data-etude>
+  <AbcTrack
+    abcText={result.abc}
+    transposition={result.transposition}
+    audio={audio}
+    downloads={downloads}
+  />
+</div>
