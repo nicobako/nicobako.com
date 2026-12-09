@@ -17,23 +17,27 @@
 // exactly what any page embedding the component with those props would show.
 import Layout from "../../../layouts/Layout.astro";
 import AscendingDescending from "../../../components/AscendingDescending.astro";
-import { KEYS, MODES } from "../../../music/etudes/scale.ts";
+import { KEYS } from "../../../music/etudes/scale.ts";
 import { instrumentFor } from "../../../music/etudes/tables/instruments.ts";
 import {
   CLIMB_DEFAULTS,
   CLIMB_INSTRUMENTS,
+  CLIMB_SHIFTS,
   FIGURES,
   HIGHEST_POSITION,
+  METHOD_NAMES,
   stringNames,
 } from "../../../music/etudes/climb.ts";
-import { bowingsFor, rhythmsFor } from "../../../music/etudes/presets.ts";
+import { bowingsFor } from "../../../music/etudes/presets.ts";
 import { keyOffset } from "../../../music/etudes/props.ts";
 
 const DEFAULTS = CLIMB_DEFAULTS;
+// The etude's mode, which the page does not offer: see the note in the header.
+const MODE = CLIMB_DEFAULTS.mode;
 const figureLength = DEFAULTS.pattern.split(" ").length;
 const figures = Object.values(FIGURES).flat();
 const positions = Array.from({ length: HIGHEST_POSITION }, (_, i) => i + 1);
-const defaultOffset = keyOffset(DEFAULTS.mode, DEFAULTS.key);
+const defaultOffset = keyOffset(MODE, DEFAULTS.key);
 ---
 
 <Layout title={`${DEFAULTS.title} — Nico Bako`}>
@@ -53,21 +57,6 @@ const defaultOffset = keyOffset(DEFAULTS.mode, DEFAULTS.key);
           {figures.map((figure) => (
             <option value={figure} selected={figure === DEFAULTS.pattern}>
               {figure}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div class="field">
-        <label for="rhythm">Rhythm</label>
-        <select id="rhythm" name="rhythm">
-          {rhythmsFor(figureLength).map((preset) => (
-            <option
-              value={preset.rhythm}
-              data-meter={preset.meter}
-              selected={preset.rhythm === DEFAULTS.rhythm}
-            >
-              {`${preset.rhythm}  (${preset.meter})`}
             </option>
           ))}
         </select>
@@ -109,20 +98,9 @@ const defaultOffset = keyOffset(DEFAULTS.mode, DEFAULTS.key);
       </div>
 
       <div class="field">
-        <label for="mode">Mode</label>
-        <select id="mode" name="mode">
-          {MODES.map((mode) => (
-            <option value={mode.slug} selected={mode.slug === DEFAULTS.mode}>
-              {mode.name}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div class="field">
         <label for="key">Key</label>
         <select id="key" name="key">
-          {KEYS[DEFAULTS.mode].map((key) => (
+          {KEYS[MODE].map((key) => (
             <option value={String(key.offset)} selected={key.offset === defaultOffset}>
               {key.tonicName}
             </option>
@@ -167,6 +145,19 @@ const defaultOffset = keyOffset(DEFAULTS.mode, DEFAULTS.key);
       </div>
     </div>
 
+    <div class="grid">
+      <div class="field">
+        <label for="shifts">Shifts</label>
+        <select id="shifts" name="shifts">
+          {CLIMB_SHIFTS.map((value) => (
+            <option value={value} selected={value === DEFAULTS.shifts}>
+              {value === "off" ? "Off" : METHOD_NAMES[value]}
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
+
     <div class="checks">
       <label class="check">
         <input id="open" name="open" type="checkbox" checked={DEFAULTS.open} /> Open
@@ -197,17 +188,22 @@ const defaultOffset = keyOffset(DEFAULTS.mode, DEFAULTS.key);
 </Layout>
 
 <script>
-  import { KEYS, type ModeSlug } from "../../../music/etudes/scale.ts";
+  import { KEYS } from "../../../music/etudes/scale.ts";
   import {
     climbFromSearch,
     climbToSearch,
+    CLIMB_DEFAULTS,
     stringNames,
     type ClimbInstrument,
     type ClimbProps,
+    type ClimbShifts,
   } from "../../../music/etudes/climb.ts";
-  import { bowingsFor, rhythmsFor } from "../../../music/etudes/presets.ts";
+  import { bowingsFor } from "../../../music/etudes/presets.ts";
   import { keyOffset, toSearch } from "../../../music/etudes/props.ts";
   import { redrawClimb } from "../../../music/etudes/climb-mount.ts";
+
+  // The etude's mode, which the page does not offer: see the note in the header.
+  const MODE = CLIMB_DEFAULTS.mode;
 
   const form = document.getElementById("climb") as HTMLFormElement;
   const etudeEl = document.getElementById("etude")!;
@@ -244,21 +240,12 @@ const defaultOffset = keyOffset(DEFAULTS.mode, DEFAULTS.key);
 
   const figureLength = () => select("pattern").value.split(" ").length;
 
-  /** The rhythm and bowing lists are the presets for the figure's length. */
-  function fillPresets(rhythm: string, bowing: string): void {
-    fill(
-      select("rhythm"),
-      rhythmsFor(figureLength()).map((preset) => ({
-        value: preset.rhythm,
-        label: `${preset.rhythm}  (${preset.meter})`,
-        data: { meter: preset.meter },
-      })),
-      rhythm,
-    );
+  /** The bowing list is the presets for the figure's length. */
+  function fillBowings(wanted: string): void {
     fill(
       select("bowing"),
       bowingsFor(figureLength()).map((bowing) => ({ value: bowing, label: bowing })),
-      bowing,
+      wanted,
     );
   }
 
@@ -271,12 +258,11 @@ const defaultOffset = keyOffset(DEFAULTS.mode, DEFAULTS.key);
     );
   }
 
-  /** The key list is per mode: the same twelve offsets, each named for its tonic. */
+  /** The twelve offsets, each named for its tonic in the etude's mode. */
   function fillKeys(offset: string): void {
-    const mode = select("mode").value as ModeSlug;
     fill(
       select("key"),
-      KEYS[mode].map((key) => ({ value: String(key.offset), label: key.tonicName })),
+      KEYS[MODE].map((key) => ({ value: String(key.offset), label: key.tonicName })),
       offset,
     );
   }
@@ -285,12 +271,9 @@ const defaultOffset = keyOffset(DEFAULTS.mode, DEFAULTS.key);
     const tempo = Number(input("tempo").value);
     return {
       pattern: select("pattern").value,
-      rhythm: select("rhythm").value,
-      meter: select("rhythm").selectedOptions[0]?.dataset.meter,
       bowing: select("bowing").value,
       instrument: select("instrument").value as ClimbInstrument,
       string: select("string").value,
-      mode: select("mode").value as ModeSlug,
       key: Number(select("key").value),
       from: Number(select("from").value),
       to: Number(select("to").value),
@@ -298,6 +281,7 @@ const defaultOffset = keyOffset(DEFAULTS.mode, DEFAULTS.key);
       open: input("open").checked,
       bowMarks: input("bowMarks").checked,
       startUpBow: input("startUpBow").checked,
+      shifts: select("shifts").value as ClimbShifts,
     };
   }
 
@@ -309,13 +293,10 @@ const defaultOffset = keyOffset(DEFAULTS.mode, DEFAULTS.key);
       }
       select("pattern").value = props.pattern;
     }
-    fillPresets(props.rhythm ?? select("rhythm").value, props.bowing ?? select("bowing").value);
+    fillBowings(props.bowing ?? select("bowing").value);
     if (props.instrument !== undefined) select("instrument").value = props.instrument;
     fillStrings(props.string ?? select("string").value);
-    if (props.mode !== undefined) select("mode").value = props.mode;
-    const mode = select("mode").value as ModeSlug;
-    const offset =
-      props.key === undefined ? null : keyOffset(mode, props.key);
+    const offset = props.key === undefined ? null : keyOffset(MODE, props.key);
     fillKeys(offset === null ? select("key").value : String(offset));
     if (props.from !== undefined) select("from").value = String(props.from);
     if (props.to !== undefined) select("to").value = String(props.to);
@@ -323,6 +304,7 @@ const defaultOffset = keyOffset(DEFAULTS.mode, DEFAULTS.key);
     if (props.open !== undefined) input("open").checked = props.open;
     if (props.bowMarks !== undefined) input("bowMarks").checked = props.bowMarks;
     if (props.startUpBow !== undefined) input("startUpBow").checked = props.startUpBow;
+    if (props.shifts !== undefined) select("shifts").value = props.shifts;
   }
 
   function render(): void {
@@ -339,11 +321,8 @@ const defaultOffset = keyOffset(DEFAULTS.mode, DEFAULTS.key);
 
   form.addEventListener("change", (event) => {
     const target = event.target as HTMLElement;
-    if (target.id === "pattern") {
-      fillPresets(select("rhythm").value, select("bowing").value);
-    }
+    if (target.id === "pattern") fillBowings(select("bowing").value);
     if (target.id === "instrument") fillStrings(select("string").value);
-    if (target.id === "mode") fillKeys(select("key").value);
     // An open string is only played from first position, so ticking it takes the
     // range down there rather than leaving the page on an error.
     if (target.id === "open" && input("open").checked) select("from").value = "1";

@@ -99,6 +99,12 @@ export type ShiftMethod = "ofos" | "nfns";
 
 export const SHIFT_METHODS: ShiftMethod[] = ["ofos", "nfns"];
 
+/** Nico's own names for the two ways to carry the hand. */
+export const METHOD_NAMES: Record<ShiftMethod, string> = {
+  ofos: "Old finger, old string",
+  nfns: "New finger, new string",
+};
+
 /** The whole rule: the note you sound between a shift's two notes to practise it. */
 export function intermediateStop(from: Stop, to: Stop, method: ShiftMethod): Stop {
   return method === "ofos"

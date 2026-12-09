@@ -15,10 +15,10 @@ import Shift from "../../../components/Shift.astro";
 import { KEYS, MODES } from "../../../music/etudes/scale.ts";
 import { instrumentFor } from "../../../music/etudes/tables/instruments.ts";
 import {
+  METHOD_NAMES,
   parseStop,
   SHIFT_DEFAULTS,
   SHIFT_METHODS,
-  type ShiftMethod,
 } from "../../../music/etudes/shift.ts";
 import {
   HIGHEST_POSITION,
@@ -38,12 +38,6 @@ const fingers = [1, 2, 3, 4];
 // A shift's rhythm and bowing are stated over its two real notes; the intermediate takes
 // half of its own side, so the presets filed under two are what fits.
 const REAL_NOTES = 2;
-
-// Nico's own names for the two ways to carry the hand.
-const METHOD_NAMES: Record<ShiftMethod, string> = {
-  ofos: "Old finger, old string",
-  nfns: "New finger, new string",
-};
 
 const from = parseStop(DEFAULTS.from).stop!;
 const to = parseStop(DEFAULTS.to).stop!;
