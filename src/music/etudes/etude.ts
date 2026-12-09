@@ -33,8 +33,9 @@
 //   never moves the key.
 //
 // This module returns data only — an ABC string and a list of problems. Nothing here
-// touches the DOM; the builder page hands the result to `AbcEditor` and `Etude.astro`
-// hands it to `AbcTrack`.
+// touches the DOM, and nothing outside `props.ts` calls it: an etude is written as
+// `<Etude>`'s props, which `props.ts` turns into the record below, and the builder is a
+// form over those same props.
 
 import { NATURAL_OFFSETS, abcPitch, accidentalMark } from "../abc-pitch.ts";
 import {

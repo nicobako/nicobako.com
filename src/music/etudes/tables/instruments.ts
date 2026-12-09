@@ -10,8 +10,10 @@
 /** Tenor clef is a real gap for cello; it is one more entry here when a study needs it. */
 export type ClefSlug = "treble" | "alto" | "bass";
 
+export type InstrumentSlug = "violin" | "viola" | "cello";
+
 export interface Instrument {
-  slug: string;
+  slug: InstrumentSlug;
   name: string;
   clef: ClefSlug;
   /** The root octave an etude on this instrument starts from, in scientific pitch. */
