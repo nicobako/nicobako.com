@@ -388,9 +388,21 @@ const TEXTS = [
 
 export function climbToSearch(props: ClimbProps): string {
   const params = new URLSearchParams();
+  const mode = props.mode ?? CLIMB_DEFAULTS.mode;
   for (const name of TEXTS) {
     const value = props[name];
-    if (value !== undefined && value !== "" && value !== CLIMB_DEFAULTS[name as keyof typeof CLIMB_DEFAULTS]) {
+    if (value === undefined || value === "") continue;
+    if (name === "key") {
+      // A key is compared as an offset, since the form holds one and the default is a
+      // tonic — and a tonic means nothing without its mode beside it. Comparing them raw
+      // would put the default key in every link.
+      const offset = keyOffset(mode, value);
+      if (offset !== null && offset !== keyOffset(mode, CLIMB_DEFAULTS.key)) {
+        params.set(name, String(offset));
+      }
+      continue;
+    }
+    if (value !== CLIMB_DEFAULTS[name as keyof typeof CLIMB_DEFAULTS]) {
       params.set(name, String(value));
     }
   }
