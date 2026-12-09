@@ -1,0 +1,38 @@
+---
+// Ascending and Descending on a String, from its props.
+//
+// The props are `ClimbProps` from `music/etudes/climb.ts` — every one optional, so a
+// page says only what makes its climb itself:
+//
+//   <AscendingDescending pattern="1 3 2 4" string="D" key="D" from={2} to={5} open={false} />
+//
+// It writes the climb's notes and renders them through `<Etude>`, so it is an etude like
+// any other: built here, at build time, and a climb that can't be built throws and fails
+// `npm run build` rather than shipping a blank staff.
+//
+// The page at /music/ascending-and-descending-on-a-string is a form over these same
+// props: it renders this component with none (the defaults) and redraws it in the
+// browser through `redrawClimb` in `music/etudes/climb-mount.ts` on every change.
+import Etude from "./Etude.astro";
+import { climbEtude, type ClimbProps } from "../music/etudes/climb.ts";
+
+interface Props extends ClimbProps {
+  /** Whether the score gets a playback widget. */
+  audio?: boolean;
+  /** Whether the score can be downloaded as .abc, WAV and MIDI. */
+  downloads?: boolean;
+  /** For a page that redraws this climb, to find it again. */
+  id?: string;
+}
+
+const { audio = true, downloads = false, id, ...props } = Astro.props;
+
+const climb = climbEtude(props);
+if (climb.errors.length > 0) {
+  throw new Error(`This climb can't be built: ${climb.errors.join(" ")}`);
+}
+---
+
+<div class="climb-etude" id={id} data-climb>
+  <Etude audio={audio} downloads={downloads} {...climb.etude} />
+</div>
