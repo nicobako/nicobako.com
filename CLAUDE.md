@@ -100,6 +100,27 @@ of them should be a deliberate decision:
 4. **Variation that changes content belongs in a route.** A control that picks between
    a known, finite set of contents should be links to pre-rendered pages, not client
    rendering — as the bookmark calendar's `[year].astro` + `getStaticPaths()` does.
+5. **A page driven by user input is a form over a component's props.** Data flows one
+   way: controls → props → component. The thing the page shows is a reusable component
+   in `src/components/` whose props say everything about it, and the page is only a user
+   interface for setting those props — it renders the component with its defaults at
+   build time and redraws *that same component* in the browser when a control changes.
+   Nothing about what the thing *is* lives on the page. The point is that the component
+   can be embedded anywhere else, several times, with fixed props — in an article Nico
+   writes about it, say — and show exactly what the interactive page shows for those
+   settings. So a new interactive widget is built in this order:
+   - a logic module under `src/` that takes the props and returns data, throwing nothing;
+   - a `.astro` component with those props that builds at build time and **throws** when
+     its props don't build, so a bad embed fails `npm run build`;
+   - a small `redraw…(root, props)` browser function beside the logic module, which the
+     page (and only an interactive page) calls;
+   - the page: controls, a `readProps()` from them, the query string as the store.
+
+   `<Etude>` + the etude builder (`etudes/props.ts`, `etudes/mount.ts`) and
+   `<AscendingDescending>` + its page (`etudes/climb.ts`, `etudes/climb-mount.ts`)
+   are the two worked examples. Older pages (the timers, the drone, the ear trainer)
+   predate this rule; bring one into line when it is next changed substantially, not
+   as a sweep.
 
 Client `<script>` is for what only the browser can do: audio, timing, persistence,
 font measurement, `window.print()`.
@@ -125,6 +146,11 @@ a feed, and do not put biography, a location, a job history or an opinion into
 any page's prose — not in a section index, not in a `description` prop. If a
 change would tell a visitor something about Nico rather than give them something
 to use, it belongs to him to decide, and the answer today is no.
+
+Nico has said he intends to start writing articles about the components and
+etudes he builds, embedding them (that is what rule 5 is for). How and where those
+articles live is his decision to make when he asks for it; until then, don't build
+blog machinery ahead of him, and when he does, he writes every word of them.
 
 Removed with it: `src/blog/`, `src/content.config.ts`, `src/content/`,
 `/rss.xml`, the `<link rel="alternate">` in `Layout.astro`, the feed item in the
@@ -154,7 +180,9 @@ of it (`cae2bfb` and before) if any of it comes back.
   URL, so what is stored is a name and a query string and nothing else; every call is
   wrapped against a browser that throws on `localStorage`, and a shelf that cannot be read
   is empty rather than an error.
-- `etudes/climb.ts` — *Ascending and Descending on a String*: a figure of fingers
+- `etudes/climb.ts` — the logic behind `components/AscendingDescending.astro`
+  (*Ascending and Descending on a String*), with `climb-mount.ts` as its browser
+  side: a figure of fingers
   (`1 3 2 4`) played in each position up one string, then backwards coming down. It
   writes an etude's fingered notes and hands them to `<Etude>`, so it is not a second
   generator. Positions are diatonic (first position's first finger is the scale note just

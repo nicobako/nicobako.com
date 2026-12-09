@@ -1,6 +1,8 @@
 // Climbing one string: a figure played in one position, then the next position up, and
 // the next, to the top of the range — then the figure backwards, coming down the same way.
 //
+// `components/AscendingDescending.astro` is its interface; the props are `ClimbProps`.
+//
 // This is not a second etude generator. It *writes an etude's notes* — degrees with the
 // finger on each, in the spelling `etude.ts` reads — and hands them, with a rhythm and a
 // bowing from `presets.ts`, to the same `<Etude>` everything else renders through. So the
