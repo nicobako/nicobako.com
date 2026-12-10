@@ -16,6 +16,16 @@ prose nobody wrote. If a change would add a sentence a visitor reads, don't; add
 the markup and leave the sentence to Nico. Code comments are the exception —
 they explain how things work and they should stay thorough.
 
+The sharpest case is an **article**. A file under `src/content/articles/` is
+frontmatter and then Nico's prose, and the `---` fence is the line. Claude may
+create the file, write the structural frontmatter, fix the markup and style it,
+and may **never write, rewrite, extend, summarise, "tighten", outline or fill a
+placeholder in a single line below that fence.** Not when asked to "improve the
+article" — that means the frame around it. Not a first sentence to get him
+started, not a heading, not a stub to replace later. An empty body is the correct
+output, and a scaffolded article that still has an empty body is not an unfinished
+job.
+
 The second rule follows from the first: **a page has to earn its keep.** The test
 is whether Nico opens it. Not whether it is clever, not whether it generates
 nicely from a table. Anything a visitor would sooner ask their own AI to make for
@@ -24,10 +34,11 @@ them does not belong here.
 ## What this is
 
 `nicobako.com` — Nico Bako's personal site, built with **Astro 6** as a static
-site. No backend, no client-side framework, no database. A home page, violin
-practice tools, a few timers, and two printables. There is no page *about* Nico
-and no blog: what a visitor can infer from the things he made is as much as the
-site says about him, and that is deliberate — see "What isn't here".
+site. No backend, no client-side framework, no database. A home page, articles,
+violin practice tools, a few timers, and two printables. There is no page *about*
+Nico: what a visitor can infer from the things he made, and from what he chooses
+to write about them, is as much as the site says about him, and that is
+deliberate — see "What isn't here".
 
 ## Commands
 
@@ -45,6 +56,7 @@ Requires Node `>=22.12.0`.
 | Route | File |
 |---|---|
 | `/` | `src/pages/index.astro` |
+| `/articles/`, `/articles/{slug}` | `src/pages/articles/`, content in `src/content/articles/` |
 | `/music/`, `/music/{metronome,drone,vibrato,ear-training,etude-builder,abc-editor}` | `src/pages/music/` |
 | `/music/etudes/`, `/music/etudes/{ascending-and-descending-on-a-string,shift-isolation}` | `src/pages/music/etudes/` |
 | `/timers/`, `/timers/{timer,stopwatch,pomodoro,interval,meditation,noise}` | `src/pages/timers/` |
@@ -52,8 +64,9 @@ Requires Node `>=22.12.0`.
 | `/printables/planner/`, `/printables/planner/{yearly,quarterly,monthly,weekly,week-at-a-glance,lists,index-sheet,habits,recurring,recurring-weekly,recurring-daily,budget,calories,mood,practice,japanese-kana,japanese-kanji}` | `src/pages/printables/planner/` |
 | `/offline` | `src/pages/offline.astro` |
 
-44 pages. Keep it that way: every page is precached by the service worker, so a
-new one costs install size as well as attention.
+45 pages, plus one per article. Keep it that way: every page is precached by the
+service worker, so a new one costs install size as well as attention. An article
+is the one page type that may be added freely — that is what the section is for.
 
 `/music/etudes/` is the etudes: a page per study, each a form over the props of
 the component that *is* that study. A new study is a page there, not a page
@@ -64,7 +77,7 @@ under `/music/`.
 ### Rendering chain
 
 - `src/layouts/Layout.astro` — the HTML document shell. Accepts `title` and `description` props (with defaults). Composes `Header` + `Footer`, exposes `<slot />` for page content. Owns **all global CSS** via `<style is:global>`, including the design-token `:root` custom properties and their `prefers-color-scheme: dark` overrides.
-- `src/pages/*.astro` — each file is a route. Pages import `Layout` and pass content into its slot.
+- `src/pages/*.astro` — each file is a route. Pages import `Layout` and pass content into its slot. `src/content/articles/*.mdx` is the one exception to "a file is a route": those are a content collection, routed by `pages/articles/[article].astro` — see "Articles".
 - `src/site/navigation.ts` — the site's map of itself: `SECTIONS` (the list on the home page) and the path-label table a breadcrumb trail is written from. Both live here because a section's name in the list and its name in a trail are otherwise the same fact said twice. Neither carries a blurb — see the one rule. The home page styles `SECTIONS` as full-width menu rows (hairline between each, an arrow on the right), not cards, because a one-word label in a card reads as a card someone forgot to finish.
 - `src/components/` — shared UI pieces. `Header.astro` is the brand and a Share menu, and nothing else — **no section links and no off-site links**: the home page's list is the way into the site, and the breadcrumb every page carries is the way back out. The Share menu (Share…, Copy link, Print) is on every page because an installed PWA has no browser toolbar to do any of the three; Share… only appears where `navigator.share` exists. It is the only print, share or copy-link control on the site. `Footer.astro` renders the copyright line and the site's **one** link off itself, to GitHub — a pointer to the code fits in a line, so it does not need a page. `SimpleLink.astro` and `Link.astro` are small link primitives. `Etude.astro` is one etude from its props — see "The `<Etude>` component" below.
 
@@ -134,33 +147,103 @@ Rule 4 cuts both ways. Generating a page per variant is cheap to write and
 expensive to own: this is how the site ended up with 418 etude pages and a
 74-page planner. Generate a route only when a reader would actually open each one.
 
+### Articles
+
+`/articles/` is the one part of the site whose content is *authored* rather than
+computed. Everything else here is a tool that produces its own content; an article
+is Nico saying why he built one — what problem it solved, and why it mattered
+enough to build. The tools stay wordless and the words live next door.
+
+**This is the blog, back.** It was removed in `f4af6f4`, and that removal is worth
+understanding before touching this, because its reason does not apply to what
+replaced it: the blog was deleted because it had filled with AI-written prose and
+nobody was writing it. The rule was about *who writes*, never about whether the
+site may have writing. Nico is writing now. So the machinery came back in December
+2026 and **the one rule got sharper rather than weaker** — see "The one rule".
+
+- **The format is MDX** (`@astrojs/mdx`), and the reason is the one rule rather
+  than convenience. An `.mdx` file is frontmatter and then prose, so the boundary
+  between what Claude may write and what it may not is a line in the file instead
+  of a judgement call. It also lets an article embed a live component mid-paragraph,
+  which is exactly what rule 5 under "How pages are built" was written for.
+- `src/content.config.ts` — the `articles` collection and its schema. Every field is
+  a *fact about* the article rather than writing, except `title` and `description`,
+  which are Nico's sentences. `description` is **optional**, so a scaffolded article
+  holds nothing waiting to be deleted. `tools` is a list of `{label, href}`: a list
+  because one article may well cover several tools, and written out rather than
+  looked up in a table because a label is a word a visitor reads, which makes it
+  Nico's, which puts it in his file. `z` is imported from `zod` directly — the
+  re-export from `astro:content` is deprecated in Astro 6 and trips `npm run check`.
+- `src/articles/articles.ts` — `publishedArticles()`, `formatDate`, `isoDate`. One
+  query, so the index, an article and the feed cannot disagree about what is
+  published or how a date is written.
+- **`draft: true` is the whole drafting workflow.** It shows in `npm run dev` and is
+  excluded from `npm run build`, so a half-written article can be read in its real
+  layout with its components actually running, while staying out of the built site,
+  the feed and the service worker's precache. One gotcha: **deleting an article's
+  file needs `rm -rf node_modules/.astro` before the next build.** The content
+  layer's store is `node_modules/.astro/data-store.json`, not the `.astro/` folder
+  at the root, and it still holds the deleted entry otherwise — the build then fails
+  rendering a file that is gone.
+- `components/ArticleBody.astro` — the prose, and the **registry of components an
+  article may embed**. They are handed to `<Content components={{ … }} />`, which MDX
+  resolves for any capitalised tag the body does not import, so an article writes
+
+      <Etude notes="1 3 5 1u" rhythm="e" mode="dorian" key="D" />
+
+  with no import line above the first sentence — which is what keeps an article file
+  frontmatter and prose and nothing else. A tag naming something not in the registry
+  fails the build rather than rendering nothing. Keep the list short and add to it
+  when Nico wants to embed something new. The file also holds the styling for what
+  Markdown emits that `Layout.astro`'s global sheet has no rule for.
+- `pages/articles/[article].astro` is the frame: title, date, and the article's
+  `tools` as a `LinkList`. It writes no sentence of its own — everything a visitor
+  reads is Nico's frontmatter or Nico's body. There is deliberately **no heading
+  over the tools list**, because a heading would be a word he didn't write and a row
+  of tool names needs no introducing; the list is named for a screen reader only.
+- `pages/articles/index.astro` is **the one index on the site that is not a bare
+  `LinkList`**, because an article has a date and `LinkListItem` has no room for one.
+  Widening that component so a single list could carry a date and a summary would put
+  two shapes into the thing every other section index uses, so this list has its own
+  markup and nothing else changed. An empty collection renders the heading and
+  nothing else: no "nothing here yet" line, which would be a sentence a visitor reads
+  that Nico didn't write.
+- `pages/rss.xml.ts` — `/rss.xml`, from the same query, with the discovery tag in
+  `Layout.astro` and the item in the Share menu. The feed's own `description` is the
+  site's tagline rather than a line written for the feed; it is Nico's to replace.
+- **Code blocks.** `markdown.shikiConfig` in `astro.config.mjs` sets both themes and
+  `defaultColor: false`, so Shiki emits its colours as CSS custom properties instead
+  of baking one theme into inline styles. Without it a code block ships a hardcoded
+  dark background that beats the site's tokens and renders dark on a light page.
+
+**Writing an article is Nico's; scaffolding one is the `new-article` skill.** It
+creates the file with frontmatter and an empty body, and stops.
+
 ### What isn't here
 
-The site carries **no page about Nico and no blog**, and both were removed on
-purpose after being built. The reasoning, so it isn't re-litigated or quietly
-undone:
+The site carries **no page about Nico**, and the About page was removed on purpose
+after being built. The reasoning, so it isn't re-litigated or quietly undone:
 
-- A visitor can infer plenty from the tools, the etude presets and the
-  printables, and that is the amount Nico wants to say. Someone who wants to
-  know him can look around.
-- Being explicit about biography or opinions is a commitment he isn't making
-  right now. "Not yet" is the state, not "forgotten".
+- A visitor can infer plenty from the tools, the etudes and the printables — and
+  now from what Nico writes about them. That is the amount he wants to say.
+  Someone who wants to know him can look around.
+- Being explicit about biography is a commitment he isn't making right now.
+  "Not yet" is the state, not "forgotten".
 
-So: do not add an About, Now, Uses, Contact or Links page, do not add a blog or
-a feed, and do not put biography, a location, a job history or an opinion into
-any page's prose — not in a section index, not in a `description` prop. If a
-change would tell a visitor something about Nico rather than give them something
-to use, it belongs to him to decide, and the answer today is no.
+So: do not add an About, Now, Uses, Contact or Links page, and do not put
+biography, a location or a job history into any page's prose — not in a section
+index, not in a `description` prop, and not into an article. If a change would
+tell a visitor something about Nico rather than give them something to use, it
+belongs to him to decide, and the answer today is no.
 
-Nico has said he intends to start writing articles about the components and
-etudes he builds, embedding them (that is what rule 5 is for). How and where those
-articles live is his decision to make when he asks for it; until then, don't build
-blog machinery ahead of him, and when he does, he writes every word of them.
+**The articles are not an exception to this; they are what makes it workable.** An
+opinion Nico writes under his own name in `/articles/` is him choosing to say it. A
+sentence about him that Claude puts on a page is not. The rule was never "the site
+must say nothing" — it was "Claude says nothing for him".
 
-Removed with it: `src/blog/`, `src/content.config.ts`, `src/content/`,
-`/rss.xml`, the `<link rel="alternate">` in `Layout.astro`, the feed item in the
-Share menu, and the `@astrojs/rss` and `zod` dependencies. Git history has all
-of it (`cae2bfb` and before) if any of it comes back.
+The blog was removed with the About page, in `f4af6f4`, and came back in December
+2026 as `/articles/`. See "Articles" under Architecture for what it is and why that
+removal does not apply to it.
 
 ### Music subsystem
 
@@ -447,8 +530,10 @@ The site is an installable, offline-capable PWA. No PWA library is used —
   `import.meta.env.PROD`, because `sw.js` only exists in a build. Test the PWA
   with `npm run build && npm run preview`, never with `npm run dev`.
 
-The whole site is precached (104 files, ~1.5 MB), so every page works offline after
-the first visit. `npm run build` prints the file count; check it when adding pages.
+The whole site is precached (109 files, ~1.6 MB), so every page works offline after
+the first visit. An article is precached like any other page; a draft is not, since
+it never reaches `dist/`. Playback soundfonts are still fetched from abcjs's CDN, so
+an embedded etude draws offline but will not sound. `npm run build` prints the file count; check it when adding pages.
 Caching is network-first for navigations, cache-first for hashed `/_astro/` assets,
 and stale-while-revalidate for everything else same-origin. A navigation to a page
 that was never cached falls back to `src/pages/offline.astro`.
@@ -459,6 +544,7 @@ safe zone). Edit the SVG sources and re-render the PNGs if the mark changes.
 
 ### Theming conventions
 
+- Syntax highlighting in an article's code blocks is the one place a third party wants to supply colours; `astro.config.mjs` makes Shiki hand them over as custom properties instead. See "Articles".
 - All colours are CSS custom properties defined in `Layout.astro` (e.g. `--bg`, `--text`, `--muted`, `--border`, `--surface`, `--accent`, `--accent-text`), with `prefers-color-scheme: dark` overrides. Never hardcode colours in page or component files — consume the tokens.
 - `--measure: 46rem` is the shared max-width used by header, main, and footer.
 - `--font-ja` is the Japanese face used by the kana chart and the kanji sheet; most systems fall back to an installed CJK font on their own, but on a sheet meant to be copied by hand the letterforms are the content.

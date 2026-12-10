@@ -45,6 +45,13 @@ const canonical = Astro.site
       media="(prefers-color-scheme: light)"
     />
     <link rel="canonical" href={canonical} />
+    <!-- Feed discovery -->
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title="Nico Bako — Articles"
+      href="/rss.xml"
+    />
 
     <!-- Installable web app -->
     <link rel="manifest" href="/manifest.webmanifest" />

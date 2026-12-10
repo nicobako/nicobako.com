@@ -1,0 +1,94 @@
+---
+// The article list, newest first.
+//
+// This is the one index on the site that is *not* a bare `<LinkList>`, and the
+// reason is the date: an article is a thing said at a time, and a reader wants to
+// know whether a piece still describes the tool as it is now. `LinkListItem` is a
+// label and an href and nothing else, and widening it so that one list can carry a
+// date and a summary would put two shapes in the component every other section
+// index uses. So this list has its own markup, and nothing else changes.
+//
+// Nothing here knows how an article is written — it maps the collection to rows.
+import Layout from "../../layouts/Layout.astro";
+import {
+  publishedArticles,
+  formatDate,
+  isoDate,
+} from "../../articles/articles.ts";
+
+const articles = await publishedArticles();
+---
+
+<Layout title="Articles — Nico Bako">
+  <h1>Articles</h1>
+
+  {
+    /* An empty collection renders the heading and nothing else. There is no "nothing
+       here yet" line, because that would be a sentence a visitor reads that Nico
+       didn't write — and the empty page says it anyway. */
+    articles.length > 0 && (
+      <ul class="articles">
+        {articles.map((article) => (
+          <li>
+            <a href={`/articles/${article.id}/`}>{article.data.title}</a>
+            <p class="meta">
+              <time datetime={isoDate(article.data.date)}>
+                {formatDate(article.data.date)}
+              </time>
+              {article.data.draft && <span class="draft">Draft</span>}
+            </p>
+            {article.data.description && (
+              <p class="summary">{article.data.description}</p>
+            )}
+          </li>
+        ))}
+      </ul>
+    )
+  }
+</Layout>
+
+<style>
+  .articles {
+    list-style: none;
+    padding: 0;
+    margin-top: 2rem;
+  }
+
+  .articles > li + li {
+    margin-top: 2rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .articles a {
+    font-size: 1.2rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .articles a:hover {
+    text-decoration: underline;
+  }
+
+  .meta {
+    margin: 0.2rem 0 0.4rem;
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+
+  .draft {
+    margin-left: 0.6rem;
+    padding: 0.05em 0.45em;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--surface);
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 0.75em;
+    letter-spacing: 0.04em;
+  }
+
+  .summary {
+    margin: 0;
+  }
+</style>

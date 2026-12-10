@@ -7,6 +7,10 @@
 // the home page, the way back up is the breadcrumb every page carries, and the
 // one link off the site is in the footer — so the bar stays the same width on a
 // phone as on a desktop.
+//
+// The feed sits in that menu rather than beside it: subscribing is the same kind of
+// act as sharing or copying the link, and an installed PWA has no toolbar offering
+// any of the four.
 ---
 
 <header class="site-header">
@@ -26,6 +30,7 @@
             <li>
               <button type="button" data-action="print">Print</button>
             </li>
+            <li><a href="/rss.xml">RSS feed</a></li>
           </ul>
         </details>
       </li>

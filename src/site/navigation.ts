@@ -20,6 +20,9 @@ export interface Section {
  * breadcrumb every page carries is the way back out.
  */
 export const SECTIONS: Section[] = [
+  // Articles first: it is where the rest of the site is explained, so it reads as
+  // the way in to everything under it.
+  { label: "Articles", href: "/articles/" },
   { label: "Music", href: "/music/" },
   { label: "Printables", href: "/printables/" },
   { label: "Timers", href: "/timers/" },
@@ -35,6 +38,7 @@ export const SECTIONS: Section[] = [
  * where a page is called something other than its slug.
  */
 const PATH_LABELS: Record<string, string> = {
+  "/articles/": "Articles",
   "/music/": "Music",
   "/printables/": "Printables",
   "/printables/bookmark-calendar/": "Bookmark Calendar",

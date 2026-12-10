@@ -1,0 +1,77 @@
+---
+// One article. The .mdx file is the whole of the content; this page is the frame
+// around it — the title, the date, and the tools it is about — and `ArticleBody`
+// renders the prose. The trail back to the index comes from `Layout`, as it does on
+// every page.
+//
+// Note what this page does *not* do: it writes no sentence of its own. Everything a
+// visitor reads here is either Nico's frontmatter or Nico's body.
+import type { GetStaticPaths } from "astro";
+import Layout from "../../layouts/Layout.astro";
+import ArticleBody from "../../components/ArticleBody.astro";
+import LinkList from "../../components/LinkList.astro";
+import { publishedArticles, formatDate, isoDate } from "../../articles/articles.ts";
+
+export const getStaticPaths = (async () => {
+  const articles = await publishedArticles();
+  return articles.map((article) => ({
+    params: { article: article.id },
+    props: { article },
+  }));
+}) satisfies GetStaticPaths;
+
+const { article } = Astro.props;
+const { title, date, description, tools, draft } = article.data;
+---
+
+<Layout title={`${title} — Nico Bako`} description={description}>
+  <article>
+    <h1>{title}</h1>
+    <p class="meta">
+      <time datetime={isoDate(date)}>{formatDate(date)}</time>
+      {/* Drafts are filtered out of a production build, so this only ever shows in
+          `npm run dev` — which is exactly where it is useful. */}
+      {draft && <span class="draft">Draft</span>}
+    </p>
+
+    <ArticleBody article={article} />
+  </article>
+
+  {
+    /* The tools the article is about, as the same rows every other list on the site
+       uses. There is deliberately no heading over it: a heading would be a word a
+       visitor reads that Nico didn't write, and a rule plus a row of tool names
+       needs no introducing. An article that wants one can write it in its own prose.
+       The list is named for a screen reader only, and draws its own hairline above
+       itself, so it needs no rule of its own. */
+    tools.length > 0 && (
+      <div class="tools">
+        <LinkList links={tools} label="Tools this article is about" />
+      </div>
+    )
+  }
+</Layout>
+
+<style>
+  .tools {
+    margin-top: 3rem;
+  }
+
+  .meta {
+    margin-bottom: 2rem;
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+
+  .draft {
+    margin-left: 0.6rem;
+    padding: 0.05em 0.45em;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--surface);
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 0.75em;
+    letter-spacing: 0.04em;
+  }
+</style>

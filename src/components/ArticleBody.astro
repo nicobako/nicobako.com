@@ -1,0 +1,128 @@
+---
+// An article's prose, rendered.
+//
+// This component exists so that `pages/articles/[article].astro` can stay a frame —
+// a title, a date, a list of tools — and so the two things that make an .mdx file
+// work live in one place:
+//
+// 1. **The components an article may embed.** They are handed to `<Content />` as
+//    the `components` prop, which MDX resolves for any capitalised tag the body
+//    does not import itself. So an article embeds a live etude by writing
+//
+//      <Etude notes="1 3 5 1u" rhythm="e" mode="dorian" key="D" />
+//
+//    and no import line. That matters more than it looks: it is what keeps an
+//    article file frontmatter and prose and nothing else, with no code above the
+//    first sentence for Nico to step around. A tag naming something not in this
+//    registry fails the build rather than rendering nothing, which is the same
+//    bargain `<Etude>` itself strikes with a bad prop.
+//
+//    To let articles embed something new, add it here. Keep this list short: a
+//    component here is a component Nico can use mid-paragraph, and the rest of the
+//    site is reachable by a link.
+//
+// 2. **The prose styling.** `Layout.astro`'s global sheet styles the elements a page
+//    writes by hand; these are the ones Markdown produces that it has no rule for.
+import { render } from "astro:content";
+import type { Article } from "../articles/articles.ts";
+import Etude from "./Etude.astro";
+import AbcTrack from "./AbcTrack.astro";
+
+interface Props {
+  article: Article;
+}
+
+const { article } = Astro.props;
+const { Content } = await render(article);
+---
+
+<div class="prose">
+  <Content components={{ Etude, AbcTrack }} />
+</div>
+
+<style>
+  /* The elements Markdown produces that the global stylesheet has no rule for.
+     `:global()` is required because the markup comes from <Content />, which
+     never carries this file's scoping attribute. */
+  .prose :global(blockquote) {
+    margin: 1.5rem 0;
+    padding: 0.25rem 0 0.25rem 1.25rem;
+    border-left: 3px solid var(--border);
+    color: var(--muted);
+  }
+
+  .prose :global(blockquote p:last-child) {
+    margin-bottom: 0;
+  }
+
+  .prose :global(pre) {
+    margin: 1.5rem 0;
+    padding: 1rem;
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
+
+  /* Inside a block, `code` is the block — it shouldn't carry the inline
+     pill's own background and padding on top. */
+  .prose :global(pre code) {
+    padding: 0;
+    background: none;
+    font-size: inherit;
+  }
+
+  .prose :global(img) {
+    margin: 1.5rem auto;
+    border-radius: 8px;
+  }
+
+  .prose :global(figure) {
+    margin: 1.5rem 0;
+  }
+
+  .prose :global(figcaption) {
+    font-size: 0.9rem;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  .prose :global(table) {
+    width: 100%;
+    margin: 1.5rem 0;
+    border-collapse: collapse;
+  }
+
+  .prose :global(th),
+  .prose :global(td) {
+    padding: 0.4rem 0.6rem;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+  }
+
+  /* Shiki writes each token's colour for both schemes as custom properties and no
+     colour of its own (see `markdown.shikiConfig` in astro.config.mjs), so the choice
+     of which to use is made here. The block's own background and border stay the
+     site's tokens rather than the theme's `--shiki-*-bg`, so a code block looks like
+     the rest of the page and only its syntax colours come from Shiki. */
+  .prose :global(pre.astro-code),
+  .prose :global(pre.astro-code span) {
+    color: var(--shiki-light);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .prose :global(pre.astro-code),
+    .prose :global(pre.astro-code span) {
+      color: var(--shiki-dark);
+    }
+  }
+
+  /* An embedded component is a thing in the middle of a paragraph stream, so it
+     gets the air a figure gets rather than a paragraph's. */
+  .prose :global(.etude),
+  .prose :global(.abc-track) {
+    margin: 1.75rem 0;
+  }
+</style>
