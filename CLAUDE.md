@@ -509,6 +509,49 @@ which is what keeps the seam from clicking. Closing the tab still stops it —
 nothing on a static site can play after its page is gone. No notification at the
 end of the sleep timer, on purpose: it would wake the person it was for.
 
+### `/llms.txt` — the site for an agent
+
+`src/site/llms.ts` writes `/llms.txt` (routed by `src/pages/llms.txt.ts`, which follows
+`rss.xml.ts`: a `GET` under `src/pages/` that returns something other than HTML). It
+exists because of how Nico actually uses the site: he asks an AI to "make me something
+with nicobako.com" and wants a **link back to nicobako.com**. An MCP endpoint cannot
+serve that — MCP over HTTP is JSON-RPC over `POST` and a static host only answers `GET` —
+but nothing needs serving, because seven pages take their whole state from the query
+string, so **a URL is the API call**. The file is what lets an agent build one.
+
+It is **not an index of the site**. An index says what exists; this says *which tool to
+reach for given what was asked*, and how to spell that tool's URL. The routing section is
+the point — the etude builder takes *patterns* and writes the music, the ABC editor takes
+*the music itself*, and sight-reading is always the ABC editor because a drill is built to
+repeat and reading practice must not.
+
+**Written frame, generated inserts.** The judgement is written in `llms.ts`; every fact is
+read out of the module that owns it — `PARAM_NAMES` and `ETUDE_DEFAULTS`, the climb and
+shift defaults, the token regexes `etude.ts` exports, the vocabulary tables, and
+`publishedArticles()` so drafts stay out for free. **Every example URL is built by calling
+the real `toSearch`/`climbToSearch`/`shiftToSearch`**, so a published example cannot rot
+into a dead link and a renamed parameter fails `npm run check`. Vibrato, ear training and
+noise read their parameters inline in the page's own script and export no grammar, so
+those three are written out by hand with a comment naming the page; bringing them onto
+rule 5's shape would fix that.
+
+**This is the one file where Claude writes explanatory sentences that reach the public,**
+and the line it stays on is worth stating so it is not re-litigated or quietly widened.
+`/llms.txt` is never rendered, never linked from the UI and has no reader but a machine,
+so it sits with the code comments — the standing exception to the one rule, because it
+explains how things work. That permits **operational routing only**: what a tool makes,
+and when it applies. It does not permit a sentence about Nico, a biography, a location, or
+any claim that a tool is good or worth using. A fixed route gets its label and its URL; an
+article gets Nico's own `title`, his optional `description`, and its date. **Pages are
+still not covered by this** — the exception is for machine-facing files, and a sentence a
+visitor reads is as forbidden as it ever was.
+
+Two things to check when changing it: the parameter tables are Markdown, so `choices()`
+separates values with the one character a table cell cannot hold and `table()` escapes it
+— an unescaped pipe silently splits the row. And a bad value does not 404 here; the page
+loads and shows the problem by its control, so a wrong example fails quietly. Round-trip
+every generated URL through its `fromSearch` after touching this.
+
 ### PWA subsystem
 
 The site is an installable, offline-capable PWA. No PWA library is used —
@@ -530,7 +573,7 @@ The site is an installable, offline-capable PWA. No PWA library is used —
   `import.meta.env.PROD`, because `sw.js` only exists in a build. Test the PWA
   with `npm run build && npm run preview`, never with `npm run dev`.
 
-The whole site is precached (109 files, ~1.6 MB), so every page works offline after
+The whole site is precached (110 files, ~1.9 MB), so every page works offline after
 the first visit. An article is precached like any other page; a draft is not, since
 it never reaches `dist/`. Playback soundfonts are still fetched from abcjs's CDN, so
 an embedded etude draws offline but will not sound. `npm run build` prints the file count; check it when adding pages.
