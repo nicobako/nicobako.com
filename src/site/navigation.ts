@@ -23,6 +23,7 @@ export const SECTIONS: Section[] = [
   // Articles first: it is where the rest of the site is explained, so it reads as
   // the way in to everything under it.
   { label: "Articles", href: "/articles/" },
+  { label: "Dates", href: "/dates/" },
   { label: "Music", href: "/music/" },
   { label: "Printables", href: "/printables/" },
   { label: "Timers", href: "/timers/" },
@@ -39,6 +40,7 @@ export const SECTIONS: Section[] = [
  */
 const PATH_LABELS: Record<string, string> = {
   "/articles/": "Articles",
+  "/dates/": "Dates",
   "/music/": "Music",
   "/printables/": "Printables",
   "/printables/bookmark-calendar/": "Bookmark Calendar",

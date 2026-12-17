@@ -1,0 +1,13 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import LinkList, { type LinkListItem } from "../../components/LinkList.astro";
+
+const pages: LinkListItem[] = [
+  { label: "ISO 8601 date explorer", href: "/dates/iso-8601" },
+];
+---
+
+<Layout title="Dates — Nico Bako">
+  <h1 id="dates">Dates</h1>
+  <LinkList links={pages} labelledby="dates" />
+</Layout>

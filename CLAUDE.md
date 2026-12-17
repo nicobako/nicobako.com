@@ -35,7 +35,7 @@ them does not belong here.
 
 `nicobako.com` — Nico Bako's personal site, built with **Astro 6** as a static
 site. No backend, no client-side framework, no database. A home page, articles,
-violin practice tools, a few timers, and two printables. There is no page *about*
+violin practice tools, a few timers, two printables, and an ISO 8601 date explorer. There is no page *about*
 Nico: what a visitor can infer from the things he made, and from what he chooses
 to write about them, is as much as the site says about him, and that is
 deliberate — see "What isn't here".
@@ -57,6 +57,7 @@ Requires Node `>=22.12.0`.
 |---|---|
 | `/` | `src/pages/index.astro` |
 | `/articles/`, `/articles/{slug}` | `src/pages/articles/`, content in `src/content/articles/` |
+| `/dates/`, `/dates/iso-8601` | `src/pages/dates/` |
 | `/music/`, `/music/{metronome,drone,vibrato,ear-training,etude-builder,abc-editor}` | `src/pages/music/` |
 | `/music/etudes/`, `/music/etudes/{ascending-and-descending-on-a-string,shift-isolation}` | `src/pages/music/etudes/` |
 | `/timers/`, `/timers/{timer,stopwatch,pomodoro,interval,meditation,noise}` | `src/pages/timers/` |
@@ -64,7 +65,7 @@ Requires Node `>=22.12.0`.
 | `/printables/planner/`, `/printables/planner/{yearly,quarterly,monthly,weekly,week-at-a-glance,lists,index-sheet,habits,recurring,recurring-weekly,recurring-daily,budget,calories,mood,practice,japanese-kana,japanese-kanji}` | `src/pages/printables/planner/` |
 | `/offline` | `src/pages/offline.astro` |
 
-45 pages, plus one per article. Keep it that way: every page is precached by the
+47 pages, plus one per article. Keep it that way: every page is precached by the
 service worker, so a new one costs install size as well as attention. An article
 is the one page type that may be added freely — that is what the section is for.
 
@@ -134,9 +135,10 @@ of them should be a deliberate decision:
      page (and only an interactive page) calls;
    - the page: controls, a `readProps()` from them, the query string as the store.
 
-   `<Etude>` + the etude builder (`etudes/props.ts`, `etudes/mount.ts`) and
-   `<AscendingDescending>` + its page (`etudes/climb.ts`, `etudes/climb-mount.ts`)
-   are the two worked examples. Older pages (the timers, the drone, the ear trainer)
+   `<Etude>` + the etude builder (`etudes/props.ts`, `etudes/mount.ts`),
+   `<AscendingDescending>` + its page (`etudes/climb.ts`, `etudes/climb-mount.ts`) and
+   `<DateExplorer>` + `/dates/iso-8601` (`dates/explorer.ts`, `dates/mount.ts`) are the
+   worked examples. Older pages (the timers, the drone, the ear trainer)
    predate this rule; bring one into line when it is next changed substantially, not
    as a sweep.
 
@@ -479,6 +481,38 @@ why the cut is drawn.
   at build time if a row ever drifts out of step with its readings. Kana and
   kanji are set in `--font-ja`.
 
+### Dates subsystem
+
+`/dates/iso-8601` is the **ISO 8601 date explorer**, ported from an explorer Nico built
+as a Claude artifact. **Every word on it is his, from that artifact** — the notes, the
+row names, the pattern reference — so treat them like any other text of his: carry them
+over, never reword or add to them.
+
+- `dates/iso.ts` — the maths: the ten time frames (`LEVELS`), ISO weeks, stepping,
+  writing a moment in each form, and `parse`, which reads every form the explorer shows
+  back to its frame. **A moment is a wall-clock reading held in a `Date`'s UTC fields**,
+  so nothing depends on the time zone of the browser or the build machine; only the
+  "with UTC offset" rows take a zone, as a parameter (`zoneOffset`, through `Intl`).
+- `dates/explorer.ts` — the view as data (`explorerView`): crumbs, facts, the
+  representations table and a `Viz` per kind of frame. Its props are `at` (the frame,
+  as any form `parse` reads) and an optional `point` inside it, which is what lets the
+  trail keep "December 17 at 10:17" while you look at the year. **The query string is the
+  store** (`?at=2026-03&t=2026-03-17T10:17:42`), and every cell is a real link carrying
+  one, so an embedded explorer works without script by opening the page.
+- `components/DateExplorer.astro` — the component; throws on an `at` it can't read.
+  `dates/mount.ts` — `redrawExplorer`, which builds **the same elements** with
+  `createElement`. These two are a pair: change one and change the other, and keep the
+  class names, which are what the styles read. When both were written they produced
+  identical DOM at every level; re-check that after touching either (render each level at
+  build time on a scratch page, redraw it in the browser, compare). The styles are
+  `is:global` under `.date-explorer` because redrawn elements carry no scope attribute,
+  and use **container queries**, so the explorer stacks to whatever width it is given.
+- `pages/dates/iso-8601.astro` — renders the component on the build day, then redraws it
+  on today in the reader's zone. It adds the text box, "Now", the arrow keys and the
+  pattern reference, intercepts the explorer's links to redraw without a reload
+  (`pushState`, so Back works), and **breaks out of `--measure`** to the artifact's
+  width, because two panels side by side don't fit a reading column.
+
 ### Timers subsystem
 
 `src/timers/` holds the clocks behind `/timers/*`; `shared/countdown.ts` is the
@@ -516,7 +550,7 @@ end of the sleep timer, on purpose: it would wake the person it was for.
 exists because of how Nico actually uses the site: he asks an AI to "make me something
 with nicobako.com" and wants a **link back to nicobako.com**. An MCP endpoint cannot
 serve that — MCP over HTTP is JSON-RPC over `POST` and a static host only answers `GET` —
-but nothing needs serving, because seven pages take their whole state from the query
+but nothing needs serving, because eight pages take their whole state from the query
 string, so **a URL is the API call**. The file is what lets an agent build one.
 
 It is **not an index of the site**. An index says what exists; this says *which tool to
@@ -573,7 +607,7 @@ The site is an installable, offline-capable PWA. No PWA library is used —
   `import.meta.env.PROD`, because `sw.js` only exists in a build. Test the PWA
   with `npm run build && npm run preview`, never with `npm run dev`.
 
-The whole site is precached (110 files, ~1.9 MB), so every page works offline after
+The whole site is precached (114 files, ~1.9 MB), so every page works offline after
 the first visit. An article is precached like any other page; a draft is not, since
 it never reaches `dist/`. Playback soundfonts are still fetched from abcjs's CDN, so
 an embedded etude draws offline but will not sound. `npm run build` prints the file count; check it when adding pages.

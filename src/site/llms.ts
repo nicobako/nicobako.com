@@ -1,6 +1,6 @@
 // `/llms.txt` — the site, written for an agent rather than a reader.
 //
-// The premise: there is no API here and nothing runs on a server, but seven pages take
+// The premise: there is no API here and nothing runs on a server, but eight pages take
 // their whole state from the query string, so **a URL is the API call**. Someone asking
 // an AI to "make me something with nicobako.com" wants a link back to nicobako.com, and
 // this file is what lets an agent build one that works.
@@ -76,6 +76,7 @@ import { SPEEDS, WIDTHS } from "../music/vibrato/vibrato.ts";
 import { KEYS as EAR_KEYS, OCTAVES, THINKING_TIMES } from "../music/ear-training/ear-training.ts";
 import { NOISES, SLEEP_MINUTES } from "../timers/noise/noise.ts";
 import { SECTIONS } from "./navigation.ts";
+import { EXPLORER_ROUTE, stateFromProps, toSearch as explorerSearch } from "../dates/explorer.ts";
 
 const SITE = "https://nicobako.com";
 
@@ -448,6 +449,36 @@ ${table([
 ${example(SHIFT_ROUTE, shiftToSearch(props), "First finger in first position on the A string up to third finger in fifth position, carried on the new finger and the new string, in A major:")}`;
 }
 
+function explorerBlock(): string {
+  // Built through the explorer's own `toSearch`, like every other example here; a state
+  // that stopped parsing would throw at build time rather than publish a dead link.
+  const search = (at: string, point?: string) => {
+    const state = stateFromProps({ at, point });
+    if (state === null) throw new Error(`llms.txt: the explorer no longer reads "${at}".`);
+    return explorerSearch(state);
+  };
+
+  return `### ISO 8601 date explorer
+
+**Route:** \`${EXPLORER_ROUTE}\`
+
+**Makes:** one time frame — a century, decade, year, quarter, month, ISO week, day, hour,
+minute or second — with every way ISO 8601 writes it: calendar, ordinal and week dates,
+basic and extended forms, durations, intervals and repeats.
+
+**Use it for:** "what week is this date in", "how do I write this in ISO 8601", converting
+between calendar, ordinal and week dates. Opens on today with no parameters.
+
+${table([
+  ["at", "The frame, written as ISO 8601: `20` (century), `202` (decade), `2026`, `2026-Q4` or `2026-36` (quarter), `2026-12`, `2026-W51`, `2026-12-17`, `2026-351`, `2026-W51-4`, `2026-12-17T10`, `2026-12-17T10:17`, `2026-12-17T10:17:42`. Basic forms read too. Years 0001–9999.", "today"],
+  ["t", "A moment inside the frame, `YYYY-MM-DDThh:mm:ss`, whose finer detail the page keeps for zooming back in. Ignored if it is outside the frame.", "the frame's start"],
+])}
+
+${example(EXPLORER_ROUTE, search("2026-W53"), "Week 53 of 2026, which runs into January 2027:")}
+
+${example(EXPLORER_ROUTE, search("2026-36"), "The fourth quarter of 2026:")}`;
+}
+
 /**
  * The three pages whose parameters are read inline in the page's own script. Each row's
  * names are written out here because there is no module to read them from; the comment
@@ -627,6 +658,7 @@ Rules that hold for every tool:
 | Vibrato practice at a named speed and width | **Vibrato** |
 | Hearing and naming notes in a key | **Ear training** |
 | Background noise, or noise with a sleep timer | **Noise** |
+| A date or time in ISO 8601: week numbers, ordinal dates, intervals | **ISO 8601 date explorer** |
 | A tempo, a tuning drone, a timer, something to print | a fixed page — see the last section |
 
 ### Etude builder or ABC editor?
@@ -659,6 +691,7 @@ shift. Neither is a general-purpose generator.`,
     climbBlock(),
     shiftBlock(),
     settingsBlock(),
+    explorerBlock(),
     componentBlock(),
     fixedBlock(),
     await articlesBlock(),

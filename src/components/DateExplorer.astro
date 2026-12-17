@@ -1,0 +1,1326 @@
+---
+// The ISO 8601 date explorer, at one time frame.
+//
+//   <DateExplorer at="2026-W51" />
+//   <DateExplorer at="2026-12" point="2026-12-17T10:17:00" zone="America/Chicago" />
+//
+// `at` is any form the explorer reads (see `parse` in `dates/iso.ts`); `point` is a moment
+// inside that frame whose finer detail the trail keeps; `zone` is the time zone the "with
+// UTC offset" rows are written for, UTC unless said — a page built ahead of time cannot
+// know its reader's. Everything shown is `explorerView` in `dates/explorer.ts`, and an `at`
+// that does not read **throws**, so a bad embed fails `npm run build`.
+//
+// Every cell is a link to the explorer's own page at that frame, so an embedded explorer
+// works with no script at all: clicking zooms in by opening the page. The page at
+// /dates/iso-8601 renders this component and redraws it in place through
+// `redrawExplorer` in `dates/mount.ts`, which builds exactly the elements below — the two
+// must be changed together, and the class names are the contract between them. That is
+// also why the styles are global (prefixed with `.date-explorer`): elements built in the
+// browser carry no Astro scope attribute.
+import {
+  FORMAT_COLUMNS,
+  FORMAT_TAGS,
+  explorerView,
+  stateFromProps,
+  type ExplorerProps,
+} from "../dates/explorer.ts";
+
+interface Props extends ExplorerProps {
+  /** For a page that redraws this explorer, to find it again. */
+  id?: string;
+}
+
+const { id, zone = "UTC", ...props } = Astro.props;
+const state = stateFromProps(props);
+if (state === null) {
+  throw new Error(`<DateExplorer at="${props.at}">: not a date this explorer reads.`);
+}
+const view = explorerView(state, zone);
+const viz = view.viz;
+const linkClass = (base: string, current: boolean) => (current ? `${base} on` : base);
+---
+
+<div class="date-explorer" id={id} data-date-explorer data-zone={zone}>
+  <nav class="dx-crumbs" aria-label="Time frames, largest to smallest">
+    <div class="dx-crumbs-row" data-part="crumbs">
+      {view.crumbs.map((crumb, index) => (
+        <>
+          {index > 0 && <i aria-hidden="true">›</i>}
+          <a
+            class={`${crumb.current ? "on" : ""}${crumb.finer ? " fine" : ""}`}
+            href={crumb.href}
+            aria-current={crumb.current ? "page" : undefined}
+          >
+            <small>{crumb.name}</small>
+            <code>{crumb.code}</code>
+          </a>
+        </>
+      ))}
+    </div>
+  </nav>
+
+  <section class="dx-hero">
+    <div>
+      <p class="dx-lvl" data-part="level">{view.levelName}</p>
+      <h2 class="dx-code" data-part="code">{view.code}</h2>
+      <p class="dx-desc" data-part="desc">{view.description}</p>
+    </div>
+    <div class="dx-nav" data-part="nav">
+      <a
+        href={view.prev ?? undefined}
+        aria-disabled={view.prev === null ? "true" : undefined}
+        aria-label={`Previous ${view.levelName.toLowerCase()}`}
+        data-step="prev">← Prev</a
+      >
+      <a
+        href={view.next ?? undefined}
+        aria-disabled={view.next === null ? "true" : undefined}
+        aria-label={`Next ${view.levelName.toLowerCase()}`}
+        data-step="next">Next →</a
+      >
+      {view.up && <a class="up" href={view.up.href} data-step="up">{view.up.label}</a>}
+    </div>
+    <div class="dx-facts" data-part="facts">
+      {view.facts.map((fact) => (
+        <div><b>{fact.value}</b><span>{fact.label}</span></div>
+      ))}
+    </div>
+  </section>
+
+  <div class="dx-main">
+    <section class="dx-panel">
+      <h3 data-part="viz-title">{view.vizTitle}</h3>
+      <p class="dx-sub" data-part="viz-hint">{view.vizHint}</p>
+      <div data-part="viz">
+        {viz.kind === "century" && (
+          <>
+            <div class="dx-cg">
+              {viz.rows.map((row) => (
+                <div class="dx-cr">
+                  <a class={linkClass("dx-dl", row.decade.current)} href={row.decade.href}>
+                    {row.decade.code}<small>{row.decade.years}</small>
+                  </a>
+                  {row.years.map((year) => (
+                    <a
+                      class={linkClass(
+                        `dx-yr${year.leap ? " lp" : ""}${year.w53 ? " w53" : ""}`,
+                        year.current,
+                      )}
+                      href={year.href}
+                      aria-label={year.label}
+                    >
+                      {year.short}
+                    </a>
+                  ))}
+                </div>
+              ))}
+            </div>
+            <p class="dx-note">
+              {viz.note} <span class="k"></span> {viz.legend.leap} &nbsp; <span class="u"></span>{" "}
+              {viz.legend.w53}
+            </p>
+          </>
+        )}
+
+        {viz.kind === "decade" && (
+          <div class="dx-dg">
+            {viz.years.map((year) => (
+              <a class={linkClass("dx-dc", year.current)} href={year.href}>
+                <b>{year.year}</b>
+                <span>{year.days}</span>
+                <span class={year.w53 ? "w" : undefined}>{year.weeks}</span>
+                <span>{year.starts}</span>
+              </a>
+            ))}
+          </div>
+        )}
+
+        {viz.kind === "year" &&
+          viz.quarters.map((quarter) => (
+            <div class="dx-qrow">
+              <a class={linkClass("dx-qlab", quarter.current)} href={quarter.href}>
+                {quarter.name}<small>{quarter.code}</small>
+              </a>
+              <div class="dx-qm">
+                {quarter.months.map((month) => (
+                  <div>
+                    <a class={linkClass("dx-mh", month.current)} href={month.href}>{month.name}</a>
+                    <table class="dx-cal">
+                      <thead>
+                        <tr>
+                          <th>Wk</th>
+                          {["M", "T", "W", "T", "F", "S", "S"].map((d) => <th>{d}</th>)}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {month.weeks.map((week) => (
+                          <tr>
+                            <td>
+                              <a class={linkClass("wk", week.current)} href={week.href} aria-label={week.label}>
+                                {week.week}
+                              </a>
+                            </td>
+                            {week.days.map((day) =>
+                              day === null ? (
+                                <td />
+                              ) : (
+                                <td>
+                                  <a class={linkClass("", day.current)} href={day.href} aria-label={day.label}>
+                                    {day.day}
+                                  </a>
+                                </td>
+                              ),
+                            )}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+
+        {viz.kind === "quarter" && (
+          <>
+            <div class="dx-qh">
+              {viz.months.map((month, i) => (
+                <a class={`m${i}`} href={month.href}>{month.name} {month.code}</a>
+              ))}
+            </div>
+            <div class="dx-wr hd">
+              <span></span>
+              {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <span>{d}</span>)}
+            </div>
+            {viz.weeks.map((week) => (
+              <div class="dx-wr">
+                <a class={linkClass("wk", week.current)} href={week.href}>{week.week}</a>
+                {week.days.map((day) => (
+                  <a
+                    class={linkClass(`dx-dd m${day.shade}${day.out ? " out" : ""}`, day.current)}
+                    href={day.href}
+                    aria-label={day.label}
+                  >
+                    {day.monthStart && <small>{day.monthStart}</small>}
+                    {day.day}
+                  </a>
+                ))}
+              </div>
+            ))}
+          </>
+        )}
+
+        {viz.kind === "month" && (
+          <>
+            <table class="dx-cal big">
+              <thead>
+                <tr>
+                  <th>Week</th>
+                  {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <th>{d}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {viz.weeks.map((week) => (
+                  <tr>
+                    <td>
+                      <a class={linkClass("wk", week.current)} href={week.href} aria-label={week.label}>
+                        W{week.week}
+                      </a>
+                    </td>
+                    {week.days.map(
+                      (day) =>
+                        day && (
+                          <td>
+                            <a
+                              class={linkClass(day.outside ? "x" : "", day.current)}
+                              href={day.href}
+                              aria-label={day.label}
+                            >
+                              <b>{day.day}</b>
+                              <small>{day.ordinal}</small>
+                              <small class="ww">{day.weekDate}</small>
+                            </a>
+                          </td>
+                        ),
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p class="dx-note">{viz.note}</p>
+          </>
+        )}
+
+        {viz.kind === "week" && (
+          <div class="dx-wg">
+            {viz.days.map((day) => (
+              <a class={linkClass(`dx-wd${day.thursday ? " th" : ""}`, day.current)} href={day.href}>
+                <span class="n">{day.name}</span>
+                <b>{day.day}</b>
+                {day.dates.map((date) => <code>{date}</code>)}
+                {day.thursday && <span class="tag">{day.thursday}</span>}
+              </a>
+            ))}
+          </div>
+        )}
+
+        {viz.kind === "day" && (
+          <>
+            <svg class="dx-ring" viewBox="0 0 320 320" role="group" aria-label="Hours of the day">
+              {viz.hours.map((hour) => (
+                <a
+                  class={linkClass(hour.night ? "n" : "", hour.current)}
+                  href={hour.href}
+                  aria-label={hour.label}
+                >
+                  <path d={hour.path} />
+                  <text x={hour.x} y={hour.y}>{hour.hour}</text>
+                </a>
+              ))}
+              <text class="c1" x="160" y="132">{viz.weekday}</text>
+              <text class="c2" x="160" y="160">{viz.date}</text>
+              <text class="c3" x="160" y="188">{viz.centre}</text>
+            </svg>
+            <p class="dx-note">{viz.note}</p>
+          </>
+        )}
+
+        {viz.kind === "units" && (
+          <>
+            <div class="dx-mg">
+              {viz.cells.map((unit) => (
+                <a
+                  class={linkClass(unit.shaded ? "a" : "", unit.current)}
+                  href={unit.href}
+                  aria-label={unit.label}
+                >
+                  {unit.unit}
+                </a>
+              ))}
+            </div>
+            <p class="dx-note">{viz.note}</p>
+          </>
+        )}
+
+        {viz.kind === "second" && (
+          <>
+            <div class="dx-big">{viz.time}<span>5</span></div>
+            <p class="dx-note dx-lead">{viz.note}</p>
+            <div class="dx-tg">
+              {viz.tenths.map((tenth) => <div>{tenth}</div>)}
+            </div>
+          </>
+        )}
+      </div>
+    </section>
+
+    <section class="dx-panel">
+      <h3 data-part="formats-title">{view.formatsTitle}</h3>
+      <p class="dx-sub">
+        Click any value to copy it. Extended form uses separators; basic form drops them.
+      </p>
+      <table class="dx-fmt dx-stack">
+        <thead>
+          <tr>{FORMAT_COLUMNS.map((column) => <th>{column}</th>)}</tr>
+        </thead>
+        <tbody data-part="formats">
+          {view.formats.map((format) => (
+            <tr>
+              <td data-label={FORMAT_COLUMNS[0]}>
+                <b>{format.name}</b>
+                {format.tag && <span class="tag">{FORMAT_TAGS[format.tag]}</span>}
+                {format.note && <small>{format.note}</small>}
+              </td>
+              <td data-label={FORMAT_COLUMNS[1]}>
+                <button class="dx-cp" type="button" data-cp={format.extended}>{format.extended}</button>
+              </td>
+              <td data-label={FORMAT_COLUMNS[2]}>
+                {format.basic === null ? (
+                  <span class="na">None</span>
+                ) : (
+                  <button class="dx-cp" type="button" data-cp={format.basic}>{format.basic}</button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  </div>
+</div>
+
+<script>
+  // Copying a representation. Delegated from the document, so it works for every explorer
+  // on a page and for rows a redraw builds later; this script is bundled once per page.
+  document.addEventListener("click", (event) => {
+    const button = (event.target as Element).closest<HTMLButtonElement>(".date-explorer .dx-cp");
+    if (button === null) return;
+    const value = button.dataset.cp ?? "";
+    const restore = (after: number) => setTimeout(() => {
+      button.classList.remove("ok");
+      button.textContent = value;
+    }, after);
+    navigator.clipboard?.writeText(value).then(
+      () => {
+        button.classList.add("ok");
+        button.textContent = "Copied";
+        restore(900);
+      },
+      () => {
+        button.textContent = "Copy blocked";
+        restore(1200);
+      },
+    );
+  });
+</script>
+
+<style is:global>
+  /* Global, not scoped: the page redraws these elements in the browser, and an element
+     built there carries no Astro scope attribute. Everything is under `.date-explorer`. */
+  .date-explorer {
+    /* Tints for cells, made from the site's tokens so both themes follow. */
+    --dx-t1: var(--surface);
+    --dx-t2: color-mix(in srgb, var(--text) 10%, var(--surface));
+    --dx-night: color-mix(in srgb, var(--text) 85%, var(--bg));
+    --dx-night-text: var(--bg);
+
+    /* The layout answers to the width it is given, not the window's, so an explorer
+       embedded in an article's column stacks the way a phone does. */
+    container-type: inline-size;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .date-explorer {
+      /* Night stays darker than the page in the dark theme, or "dark segments" would be
+         the light ones. */
+      --dx-night: color-mix(in srgb, var(--bg) 45%, black);
+      --dx-night-text: var(--text);
+    }
+  }
+
+  .date-explorer a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .date-explorer button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+  }
+
+  .date-explorer code {
+    background: none;
+    padding: 0;
+    border-radius: 0;
+  }
+
+  .date-explorer small {
+    color: inherit;
+  }
+
+  .date-explorer h2,
+  .date-explorer h3 {
+    margin: 0;
+  }
+
+  .date-explorer p {
+    margin: 0;
+  }
+
+  /* --- the trail of frames --------------------------------------------------------- */
+  .date-explorer .dx-crumbs {
+    border-block: 1px solid var(--border);
+  }
+
+  .date-explorer .dx-crumbs-row {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    padding-block: 8px;
+    overflow-x: auto;
+  }
+
+  .date-explorer .dx-crumbs a {
+    flex: none;
+    display: grid;
+    padding: 4px 10px;
+    border-radius: 6px;
+    min-height: 44px;
+    align-content: center;
+  }
+
+  .date-explorer .dx-crumbs small {
+    font-size: 0.8rem;
+    color: var(--muted);
+    line-height: 1.2;
+  }
+
+  .date-explorer .dx-crumbs code {
+    font: 600 0.875rem var(--font-mono);
+    line-height: 1.3;
+  }
+
+  .date-explorer .dx-crumbs a:hover {
+    background: var(--dx-t1);
+  }
+
+  .date-explorer .dx-crumbs a.on {
+    background: var(--text);
+    color: var(--bg);
+  }
+
+  .date-explorer .dx-crumbs a.on small {
+    color: inherit;
+    opacity: 0.75;
+  }
+
+  .date-explorer .dx-crumbs a.fine code {
+    color: var(--muted);
+    font-weight: 400;
+  }
+
+  .date-explorer .dx-crumbs i {
+    flex: none;
+    color: var(--border);
+    font-style: normal;
+  }
+
+  /* --- the frame itself ------------------------------------------------------------ */
+  .date-explorer .dx-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 16px 24px;
+    align-items: end;
+    padding: 28px 0 22px;
+  }
+
+  .date-explorer .dx-lvl {
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  .date-explorer .dx-code {
+    margin: 2px 0 4px;
+    font: 700 clamp(2.25rem, 7cqi, 4rem) / 1.05 var(--font-mono);
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+  }
+
+  .date-explorer .dx-desc {
+    font-size: 1.125rem;
+    color: var(--muted);
+  }
+
+  .date-explorer .dx-nav {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .date-explorer .dx-nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px solid var(--text);
+    border-radius: 6px;
+    font-weight: 600;
+  }
+
+  .date-explorer .dx-nav a:hover,
+  .date-explorer .dx-nav a.up {
+    background: var(--text);
+    color: var(--bg);
+  }
+
+  .date-explorer .dx-nav a[aria-disabled] {
+    opacity: 0.35;
+    pointer-events: none;
+  }
+
+  .date-explorer .dx-facts {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 36px;
+    border-top: 2px solid var(--text);
+    padding-top: 14px;
+  }
+
+  .date-explorer .dx-facts div {
+    display: grid;
+  }
+
+  .date-explorer .dx-facts b {
+    font-size: 1.75rem;
+    line-height: 1.1;
+  }
+
+  .date-explorer .dx-facts span {
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+
+  @container (max-width: 700px) {
+    .date-explorer .dx-hero {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .date-explorer .dx-nav {
+      justify-content: flex-start;
+    }
+  }
+
+  /* --- the two panels -------------------------------------------------------------- */
+  .date-explorer .dx-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+
+  @container (max-width: 960px) {
+    .date-explorer .dx-main {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .date-explorer .dx-panel {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    min-width: 0;
+  }
+
+  .date-explorer .dx-panel h3 {
+    margin: 0 0 4px;
+    font-size: 1.25rem;
+  }
+
+  .date-explorer .dx-sub {
+    margin: 0 0 16px;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+
+  .date-explorer .dx-note {
+    color: var(--muted);
+    font-size: 0.875rem;
+    margin-top: 14px;
+  }
+
+  .date-explorer .dx-note .k {
+    display: inline-block;
+    width: 0.7em;
+    height: 0.7em;
+    border-radius: 50%;
+    background: var(--accent);
+    vertical-align: 0.05em;
+  }
+
+  .date-explorer .dx-note .u {
+    display: inline-block;
+    width: 1.2em;
+    border-bottom: 3px solid var(--accent);
+    vertical-align: 0.25em;
+  }
+
+  /* --- century and decade ---------------------------------------------------------- */
+  .date-explorer .dx-cg {
+    display: grid;
+    gap: 4px;
+  }
+
+  .date-explorer .dx-cr {
+    display: grid;
+    grid-template-columns: 4.6em repeat(10, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .date-explorer .dx-dl,
+  .date-explorer .dx-yr {
+    min-height: 40px;
+    border-radius: 5px;
+    display: grid;
+    place-items: center;
+    align-content: center;
+    line-height: 1.15;
+  }
+
+  .date-explorer .dx-dl {
+    background: var(--text);
+    color: var(--bg);
+    font: 700 0.95rem var(--font-mono);
+  }
+
+  .date-explorer .dx-dl small {
+    font: 400 0.8rem var(--font-sans);
+    opacity: 0.75;
+  }
+
+  .date-explorer .dx-yr {
+    background: var(--dx-t1);
+    font: 600 0.95rem var(--font-mono);
+    position: relative;
+  }
+
+  .date-explorer .dx-yr:hover,
+  .date-explorer .dx-dc:hover {
+    background: var(--dx-t2);
+  }
+
+  .date-explorer .dx-yr.lp::after {
+    content: "";
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  .date-explorer .dx-yr.w53 {
+    box-shadow: inset 0 -3px var(--accent);
+  }
+
+  .date-explorer .dx-yr.on,
+  .date-explorer .dx-dc.on,
+  .date-explorer .dx-dl.on {
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+
+  .date-explorer .dx-yr.on.lp::after {
+    background: var(--accent-text);
+  }
+
+  .date-explorer .dx-yr.on.w53 {
+    box-shadow: inset 0 -3px var(--accent-text);
+  }
+
+  .date-explorer .dx-dg {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 8px;
+  }
+
+  .date-explorer .dx-dc {
+    background: var(--dx-t1);
+    border-radius: 8px;
+    padding: 14px;
+    display: grid;
+    gap: 2px;
+  }
+
+  .date-explorer .dx-dc b {
+    font: 700 1.6rem var(--font-mono);
+  }
+
+  .date-explorer .dx-dc span {
+    font-size: 0.875rem;
+  }
+
+  .date-explorer .dx-dc .w {
+    font-weight: 700;
+    color: var(--accent);
+  }
+
+  .date-explorer .dx-dc.on .w {
+    color: inherit;
+  }
+
+  /* --- calendars ------------------------------------------------------------------- */
+  .date-explorer .dx-cal {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 0.875rem;
+  }
+
+  .date-explorer .dx-cal th {
+    font-weight: 600;
+    color: var(--muted);
+    padding: 2px 0;
+    font-size: 0.8rem;
+  }
+
+  .date-explorer .dx-cal td {
+    padding: 1px;
+    text-align: center;
+  }
+
+  .date-explorer .dx-cal a {
+    display: block;
+    min-height: 28px;
+    line-height: 28px;
+    border-radius: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .date-explorer .dx-cal a:hover {
+    background: var(--dx-t2);
+  }
+
+  .date-explorer .dx-cal .wk {
+    color: var(--accent);
+    font: 600 0.8rem/28px var(--font-mono);
+  }
+
+  .date-explorer .dx-cal .x {
+    color: var(--muted);
+    opacity: 0.45;
+  }
+
+  .date-explorer .dx-cal a.on {
+    background: var(--accent);
+    color: var(--accent-text);
+    opacity: 1;
+  }
+
+  .date-explorer .dx-cal.big a {
+    min-height: 62px;
+    display: grid;
+    align-content: center;
+    line-height: 1.15;
+    background: var(--dx-t1);
+  }
+
+  .date-explorer .dx-cal.big a:hover {
+    background: var(--dx-t2);
+  }
+
+  .date-explorer .dx-cal.big .wk {
+    background: none;
+  }
+
+  .date-explorer .dx-cal.big a.on {
+    background: var(--accent);
+  }
+
+  .date-explorer .dx-cal.big b {
+    font-size: 1.2rem;
+  }
+
+  .date-explorer .dx-cal.big small {
+    font: 0.8rem var(--font-mono);
+    color: var(--muted);
+  }
+
+  .date-explorer .dx-cal.big .on small {
+    color: inherit;
+  }
+
+  .date-explorer .dx-cal.big td {
+    padding: 2px;
+  }
+
+  @container (max-width: 600px) {
+    .date-explorer .dx-cal.big .ww {
+      display: none;
+    }
+
+    .date-explorer .dx-cal.big a {
+      min-height: 52px;
+    }
+  }
+
+  /* --- the year by quarter --------------------------------------------------------- */
+  .date-explorer .dx-qrow {
+    display: grid;
+    grid-template-columns: 4.5em minmax(0, 1fr);
+    gap: 10px;
+    padding: 12px 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .date-explorer .dx-qrow:first-child {
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  .date-explorer .dx-qlab {
+    display: grid;
+    align-content: start;
+    font: 800 1.4rem/1.1 var(--font-sans);
+    padding: 6px;
+    border-radius: 6px;
+  }
+
+  .date-explorer .dx-qlab small {
+    font: 0.8rem var(--font-mono);
+    color: var(--muted);
+  }
+
+  .date-explorer .dx-qlab:hover,
+  .date-explorer .dx-mh:hover {
+    background: var(--dx-t1);
+  }
+
+  .date-explorer .dx-qlab.on,
+  .date-explorer .dx-mh.on {
+    background: var(--text);
+    color: var(--bg);
+  }
+
+  .date-explorer .dx-qlab.on small {
+    color: inherit;
+  }
+
+  .date-explorer .dx-qm {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .date-explorer .dx-mh {
+    display: block;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 4px;
+    margin-bottom: 2px;
+    min-height: 32px;
+  }
+
+  @container (max-width: 760px) {
+    .date-explorer .dx-qm,
+    .date-explorer .dx-qrow {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .date-explorer .dx-qlab {
+      display: flex;
+      gap: 10px;
+      align-items: baseline;
+    }
+  }
+
+  /* --- the quarter, week by week --------------------------------------------------- */
+  .date-explorer .dx-qh {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .date-explorer .dx-qh a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 6px;
+    font-weight: 700;
+  }
+
+  .date-explorer .m0 {
+    background: var(--dx-t1);
+  }
+
+  .date-explorer .m1 {
+    background: var(--dx-t2);
+  }
+
+  .date-explorer .m2 {
+    background: var(--text);
+    color: var(--bg);
+  }
+
+  .date-explorer .dx-wr {
+    display: grid;
+    grid-template-columns: 3.6em repeat(7, minmax(0, 1fr));
+    gap: 3px;
+    margin-bottom: 3px;
+  }
+
+  .date-explorer .dx-wr.hd span {
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+
+  .date-explorer .dx-wr .wk {
+    display: grid;
+    place-items: center;
+    font: 600 0.875rem var(--font-mono);
+    color: var(--accent);
+    border-radius: 4px;
+    min-height: 36px;
+  }
+
+  .date-explorer .dx-wr .wk:hover,
+  .date-explorer .dx-wr .wk.on {
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+
+  .date-explorer .dx-dd {
+    min-height: 36px;
+    border-radius: 4px;
+    font-variant-numeric: tabular-nums;
+    display: grid;
+    place-items: center;
+    line-height: 1.1;
+    font-size: 0.875rem;
+  }
+
+  .date-explorer .dx-dd.out {
+    opacity: 0.3;
+  }
+
+  .date-explorer .dx-dd small {
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+
+  .date-explorer .dx-dd.on {
+    background: var(--accent);
+    color: var(--accent-text);
+    opacity: 1;
+  }
+
+  /* --- seven days ------------------------------------------------------------------ */
+  .date-explorer .dx-wg {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .date-explorer .dx-wd {
+    background: var(--dx-t1);
+    border-radius: 8px;
+    padding: 12px 8px;
+    display: grid;
+    gap: 4px;
+    align-content: start;
+    min-height: 190px;
+  }
+
+  .date-explorer .dx-wd:hover {
+    background: var(--dx-t2);
+  }
+
+  .date-explorer .dx-wd .n {
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+
+  .date-explorer .dx-wd b {
+    font-size: 2.1rem;
+    line-height: 1;
+  }
+
+  .date-explorer .dx-wd code {
+    font: 0.8rem var(--font-mono);
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+
+  .date-explorer .dx-wd.th {
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+
+  .date-explorer .dx-wd .tag {
+    font-size: 0.8rem;
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  .date-explorer .dx-wd.on {
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+
+  .date-explorer .dx-wd.on code,
+  .date-explorer .dx-wd.on .tag {
+    color: inherit;
+  }
+
+  @container (max-width: 760px) {
+    .date-explorer .dx-wg {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .date-explorer .dx-wd {
+      min-height: 0;
+      grid-template-columns: 5em 3em minmax(0, 1fr);
+      align-items: center;
+    }
+
+    .date-explorer .dx-wd code {
+      grid-column: 3;
+    }
+
+    .date-explorer .dx-wd .n {
+      grid-row: 1 / 4;
+    }
+
+    .date-explorer .dx-wd b {
+      grid-row: 1 / 4;
+      font-size: 1.75rem;
+    }
+
+    .date-explorer .dx-wd .tag {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* --- the day as a ring ----------------------------------------------------------- */
+  .date-explorer .dx-ring {
+    display: block;
+    width: 100%;
+    max-width: 440px;
+    margin: 0 auto;
+  }
+
+  .date-explorer .dx-ring path {
+    fill: var(--dx-t1);
+    stroke: var(--bg);
+    stroke-width: 2;
+  }
+
+  .date-explorer .dx-ring a.n path {
+    fill: var(--dx-night);
+  }
+
+  .date-explorer .dx-ring a:hover path {
+    fill: var(--dx-t2);
+  }
+
+  .date-explorer .dx-ring a.n:hover path {
+    fill: color-mix(in srgb, var(--dx-night) 80%, var(--dx-t2));
+  }
+
+  .date-explorer .dx-ring a.on path {
+    fill: var(--accent);
+  }
+
+  .date-explorer .dx-ring a:focus-visible {
+    outline: none;
+  }
+
+  .date-explorer .dx-ring a:focus-visible path {
+    stroke: var(--accent);
+    stroke-width: 3;
+  }
+
+  .date-explorer .dx-ring text {
+    font: 600 13px var(--font-mono);
+    fill: var(--text);
+    text-anchor: middle;
+    dominant-baseline: central;
+    pointer-events: none;
+  }
+
+  .date-explorer .dx-ring a.n text {
+    fill: var(--dx-night-text);
+  }
+
+  .date-explorer .dx-ring a.on text {
+    fill: var(--accent-text);
+  }
+
+  .date-explorer .dx-ring .c1 {
+    font: 700 15px var(--font-sans);
+  }
+
+  .date-explorer .dx-ring .c2 {
+    font: 700 22px var(--font-mono);
+  }
+
+  .date-explorer .dx-ring .c3 {
+    font: 13px var(--font-sans);
+    fill: var(--muted);
+  }
+
+  /* --- minutes and seconds --------------------------------------------------------- */
+  .date-explorer .dx-mg {
+    display: grid;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .date-explorer .dx-mg a {
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+    border-radius: 5px;
+    font: 600 0.875rem var(--font-mono);
+    background: var(--dx-t1);
+  }
+
+  .date-explorer .dx-mg a.a {
+    background: var(--dx-t2);
+  }
+
+  .date-explorer .dx-mg a:hover {
+    outline: 2px solid var(--text);
+    outline-offset: -2px;
+  }
+
+  .date-explorer .dx-mg a.on {
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+
+  @container (max-width: 520px) {
+    .date-explorer .dx-mg {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+  }
+
+  .date-explorer .dx-big {
+    font: 700 clamp(1.75rem, 6cqi, 3rem) / 1.1 var(--font-mono);
+    margin: 18px 0 6px;
+    overflow-wrap: anywhere;
+  }
+
+  .date-explorer .dx-big span {
+    color: var(--accent);
+  }
+
+  .date-explorer .dx-note.dx-lead {
+    margin: 0 0 14px;
+  }
+
+  .date-explorer .dx-tg {
+    display: grid;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .date-explorer .dx-tg div {
+    background: var(--dx-t1);
+    border-radius: 5px;
+    padding: 14px 4px;
+    text-align: center;
+    font: 600 1rem var(--font-mono);
+  }
+
+  .date-explorer .dx-tg div:nth-child(odd) {
+    background: var(--dx-t2);
+  }
+
+  @container (max-width: 520px) {
+    .date-explorer .dx-tg {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+  }
+
+  /* --- representations ------------------------------------------------------------- */
+  .date-explorer .dx-fmt {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .date-explorer .dx-fmt th {
+    text-align: start;
+    font-size: 0.8rem;
+    color: var(--muted);
+    font-weight: 600;
+    padding: 0 8px 8px 0;
+    border-bottom: 2px solid var(--text);
+  }
+
+  .date-explorer .dx-fmt td {
+    padding: 9px 8px 9px 0;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+
+  .date-explorer .dx-fmt td:first-child {
+    width: 38%;
+  }
+
+  .date-explorer .dx-fmt td b {
+    display: block;
+    font-weight: 700;
+    font-size: 0.95rem;
+    line-height: 1.3;
+  }
+
+  .date-explorer .dx-fmt td small {
+    display: block;
+    color: var(--muted);
+    font-size: 0.8rem;
+    line-height: 1.35;
+    margin-top: 2px;
+  }
+
+  .date-explorer .dx-fmt .tag {
+    display: inline-block;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--accent);
+    margin-top: 2px;
+  }
+
+  .date-explorer .dx-cp {
+    font: 0.875rem var(--font-mono);
+    text-align: start;
+    overflow-wrap: anywhere;
+    padding: 4px 6px;
+    margin: -4px -6px;
+    border-radius: 4px;
+    min-height: 32px;
+  }
+
+  .date-explorer .dx-cp:hover {
+    background: var(--dx-t1);
+  }
+
+  .date-explorer .dx-cp.ok {
+    background: var(--text);
+    color: var(--bg);
+  }
+
+  .date-explorer .na {
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+
+  /* On a narrow explorer each row of the table becomes a card, its cells labelled from
+     their column (`data-label`). */
+  @container (max-width: 600px) {
+    .date-explorer .dx-stack {
+      font-size: 0.8rem;
+    }
+
+    .date-explorer .dx-stack thead {
+      display: none;
+    }
+
+    .date-explorer .dx-stack tr {
+      display: grid;
+      padding-block: 10px;
+    }
+
+    .date-explorer .dx-stack td {
+      display: flow-root;
+      border: 0;
+      padding: 3px 0 3px 6.5em;
+      width: auto !important;
+    }
+
+    .date-explorer .dx-stack td::before {
+      content: attr(data-label);
+      float: left;
+      width: 6em;
+      margin-left: -6.5em;
+      color: var(--muted);
+    }
+
+    .date-explorer .dx-stack tr {
+      border-bottom: 1px solid var(--border);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .date-explorer * {
+      transition: none !important;
+    }
+  }
+</style>

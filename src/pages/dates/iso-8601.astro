@@ -1,0 +1,384 @@
+---
+// The ISO 8601 date explorer: pick any century, decade, year, quarter, month, ISO week,
+// day, hour, minute or second and see it written every way the standard allows.
+//
+// **The page is a form over `<DateExplorer>`'s props.** The explorer is the component,
+// rendered at build time on the day the site was built, and redrawn in the browser through
+// `redrawExplorer` (`dates/mount.ts`) on every move — so it is exactly what an article
+// embedding `<DateExplorer at="…" />` would show. The props live in the query string
+// (`?at=2026-W51`, plus `&t=` for the moment inside it), and every cell in the explorer is
+// already a real link to this page with the right query; the script below only intercepts
+// those clicks to redraw without a reload, and keeps the back button working.
+//
+// What only this page adds: the box to type a date into, "Now", the arrow keys, the
+// reader's own time zone for the offset rows, and the pattern reference.
+//
+// Ported from Nico's own explorer artifact; every word on the page is his, from there.
+import Layout from "../../layouts/Layout.astro";
+import DateExplorer from "../../components/DateExplorer.astro";
+import { dateE, mk } from "../../dates/iso.ts";
+
+// Build day. The browser replaces it with today, in the reader's time zone, on load.
+const built = new Date();
+const today = dateE(mk(built.getUTCFullYear(), built.getUTCMonth() + 1, built.getUTCDate()));
+---
+
+<Layout
+  title="ISO 8601 date explorer — Nico Bako"
+  description="An interactive explorer for ISO 8601 date and time formats."
+>
+  <div class="wide">
+    <header class="top">
+      <h1>ISO 8601 <span>date explorer</span></h1>
+      <form id="pf" autocomplete="off">
+        <input
+          id="q"
+          aria-label="Type any ISO 8601 date, week, ordinal date or time"
+          placeholder="Try 2026-W51-4, 2026-351, 2026-36, 20261217T1017"
+          spellcheck="false"
+          autocapitalize="characters"
+        />
+        <button class="b" type="submit">Go</button>
+        <button class="b g" type="button" id="now">Now</button>
+      </form>
+      <p id="err" role="alert"></p>
+    </header>
+
+    <DateExplorer id="explorer" at={today} />
+
+    <section class="ref">
+      <h2>Pattern reference</h2>
+      <p>
+        The letters in each pattern stand for digits. Units go from largest to smallest; a
+        value may stop early (reduced precision) but may not skip a unit in between.
+      </p>
+      <div class="cols">
+        <table class="stack">
+          <thead><tr><th>Pattern</th><th>Meaning</th><th>Example</th></tr></thead>
+          <tbody>
+            <tr><td data-label="Pattern"><code>YY</code></td><td data-label="Meaning">Century (years 00–99 of it)</td><td data-label="Example"><code>20</code></td></tr>
+            <tr><td data-label="Pattern"><code>YYY</code></td><td data-label="Meaning">Decade</td><td data-label="Example"><code>202</code></td></tr>
+            <tr><td data-label="Pattern"><code>YYYY</code></td><td data-label="Meaning">Year</td><td data-label="Example"><code>2026</code></td></tr>
+            <tr><td data-label="Pattern"><code>±YYYYYY</code></td><td data-label="Meaning">Expanded year, by agreement</td><td data-label="Example"><code>+002026</code></td></tr>
+            <tr><td data-label="Pattern"><code>YYYY-NN</code></td><td data-label="Meaning">Sub-year grouping (8601-2): 21–24 seasons, 33–36 quarters, 37–39 four-month thirds, 40–41 halves</td><td data-label="Example"><code>2026-36</code></td></tr>
+            <tr><td data-label="Pattern"><code>YYYY-MM</code></td><td data-label="Meaning">Month (extended only)</td><td data-label="Example"><code>2026-12</code></td></tr>
+            <tr><td data-label="Pattern"><code>YYYY-MM-DD</code></td><td data-label="Meaning">Calendar date</td><td data-label="Example"><code>2026-12-17</code></td></tr>
+            <tr><td data-label="Pattern"><code>YYYY-DDD</code></td><td data-label="Meaning">Ordinal date, day of year</td><td data-label="Example"><code>2026-351</code></td></tr>
+            <tr><td data-label="Pattern"><code>YYYY-Www</code></td><td data-label="Meaning">ISO week; weeks start Monday, week 01 holds the first Thursday</td><td data-label="Example"><code>2026-W51</code></td></tr>
+            <tr><td data-label="Pattern"><code>YYYY-Www-D</code></td><td data-label="Meaning">Week date, D = 1 (Mon) to 7 (Sun)</td><td data-label="Example"><code>2026-W51-4</code></td></tr>
+          </tbody>
+        </table>
+        <table class="stack">
+          <thead><tr><th>Pattern</th><th>Meaning</th><th>Example</th></tr></thead>
+          <tbody>
+            <tr><td data-label="Pattern"><code>Thh:mm:ss</code></td><td data-label="Meaning">Time; <span class="k">T</span> joins it to a date</td><td data-label="Example"><code>T10:17:42</code></td></tr>
+            <tr><td data-label="Pattern"><code>,f / .f</code></td><td data-label="Meaning">Decimal fraction of the last unit</td><td data-label="Example"><code>T10:17,5</code></td></tr>
+            <tr><td data-label="Pattern"><code>Z / ±hh:mm</code></td><td data-label="Meaning">UTC, or offset from UTC</td><td data-label="Example"><code>T10:17-06:00</code></td></tr>
+            <tr><td data-label="Pattern"><code>PnYnMnDTnHnMnS</code></td><td data-label="Meaning">Duration</td><td data-label="Example"><code>P1Y2M3DT4H</code></td></tr>
+            <tr><td data-label="Pattern"><code>PnW</code></td><td data-label="Meaning">Duration in weeks</td><td data-label="Example"><code>P2W</code></td></tr>
+            <tr><td data-label="Pattern"><code>start/end</code></td><td data-label="Meaning">Interval; end may drop units it shares with start</td><td data-label="Example"><code>2026-12-01/31</code></td></tr>
+            <tr><td data-label="Pattern"><code>start/P…</code></td><td data-label="Meaning">Interval from a start and duration</td><td data-label="Example"><code>2026-12/P1M</code></td></tr>
+            <tr><td data-label="Pattern"><code>P…/end</code></td><td data-label="Meaning">Interval from a duration and end</td><td data-label="Example"><code>P1W/2026-12-20</code></td></tr>
+            <tr><td data-label="Pattern"><code>Rn/…</code></td><td data-label="Meaning">Repeats n times; plain R repeats forever</td><td data-label="Example"><code>R5/2026-12-17/P1D</code></td></tr>
+            <tr><td data-label="Pattern"><code>X</code></td><td data-label="Meaning">Unspecified digit (8601-2)</td><td data-label="Example"><code>202X</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</Layout>
+
+<script>
+  import { inRange, mk, parse } from "../../dates/iso.ts";
+  import {
+    EXPLORER_ROUTE,
+    fromSearch,
+    toSearch,
+    type ExplorerState,
+  } from "../../dates/explorer.ts";
+  import { redrawExplorer } from "../../dates/mount.ts";
+
+  const root = document.getElementById("explorer")!;
+  const form = document.getElementById("pf") as HTMLFormElement;
+  const input = document.getElementById("q") as HTMLInputElement;
+  const error = document.getElementById("err")!;
+  const baseTitle = document.title;
+
+  const zone = (() => {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    } catch {
+      return "UTC";
+    }
+  })();
+
+  /** The reader's wall clock now, as the explorer stores a moment (see `dates/iso.ts`). */
+  const now = () => {
+    const n = new Date();
+    return mk(n.getFullYear(), n.getMonth() + 1, n.getDate(), n.getHours(), n.getMinutes(), n.getSeconds());
+  };
+
+  /** What the URL says, or today when it says nothing the explorer reads. */
+  const fromUrl = (): ExplorerState => fromSearch(location.search) ?? { level: "day", point: now() };
+
+  let state = fromUrl();
+  let view = draw();
+
+  function draw() {
+    const drawn = redrawExplorer(root, state, zone);
+    document.title = `${drawn.code} · ${baseTitle}`;
+    // Keep the lit crumb in view on a narrow screen, without scrolling the page.
+    const row = root.querySelector<HTMLElement>("[data-part=crumbs]");
+    const lit = row?.querySelector<HTMLElement>("a.on");
+    if (row && lit) row.scrollLeft = lit.offsetLeft - (row.clientWidth - lit.offsetWidth) / 2;
+    return drawn;
+  }
+
+  function go(next: ExplorerState) {
+    if (!inRange(next.point)) return;
+    state = next;
+    history.pushState(null, "", `${location.pathname}${toSearch(state)}`);
+    view = draw();
+  }
+
+  /** Follow one of the explorer's own links, whose query string is the state it names. */
+  function follow(href: string | null) {
+    if (href === null) return;
+    const next = fromSearch(new URL(href, location.href).search);
+    if (next !== null) go(next);
+  }
+
+  root.addEventListener("click", (event) => {
+    if (event.defaultPrevented || event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = (event.target as Element).closest("a");
+    const href = link?.getAttribute("href");
+    if (!href?.startsWith(`${EXPLORER_ROUTE}?`)) return;
+    event.preventDefault();
+    follow(href);
+  });
+
+  addEventListener("popstate", () => {
+    state = fromUrl();
+    view = draw();
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if ((event.target as Element).matches("input, textarea, select")) return;
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const href = {
+      ArrowLeft: view.prev,
+      ArrowRight: view.next,
+      ArrowUp: view.up?.href ?? null,
+      ArrowDown: view.down,
+    }[event.key];
+    if (href === undefined) return;
+    event.preventDefault();
+    follow(href);
+  });
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const read = parse(input.value, state.point);
+    if (read === null || !inRange(read.t)) {
+      error.textContent =
+        "Not a form this explorer recognises. Try 2026, 2026-12, 2026-W51, 2026-351, 2026-12-17T10:17 or 2026-36.";
+      return;
+    }
+    error.textContent = "";
+    go({ level: read.level, point: read.t });
+  });
+
+  document.getElementById("now")!.addEventListener("click", () => {
+    error.textContent = "";
+    go({ level: "minute", point: now() });
+  });
+</script>
+
+<style>
+  /* The explorer is two panels side by side, which the site's reading measure has no
+     room for, so this page breaks out of it: as wide as the window allows, up to the
+     width the explorer was laid out at, centred on the page. */
+  .wide {
+    --wide: min(77.5rem, calc(100vw - 2.5rem));
+    width: var(--wide);
+    margin-inline: calc((100% - var(--wide)) / 2);
+  }
+
+  .top {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+  }
+
+  .top h1 {
+    margin: 0;
+  }
+
+  .top h1 span {
+    color: var(--accent);
+  }
+
+  .top form {
+    display: flex;
+    gap: 8px;
+    flex: 1 1 360px;
+    min-width: 0;
+    max-width: 560px;
+  }
+
+  .top input {
+    flex: 1;
+    min-width: 0;
+    font: 1rem var(--font-mono);
+    padding: 10px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    min-height: 44px;
+  }
+
+  .top .b {
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 6px;
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: var(--accent-text);
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .top .b.g {
+    background: transparent;
+    color: var(--accent);
+  }
+
+  #err {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--accent);
+    font-size: 0.875rem;
+  }
+
+  #err:empty {
+    display: none;
+  }
+
+  /* The pattern reference, set as an inverted band under the explorer. */
+  .ref {
+    margin-top: 2.5rem;
+    background: var(--text);
+    color: var(--bg);
+    padding: 36px 28px 40px;
+    border-radius: 10px;
+  }
+
+  .ref h2 {
+    margin: 0 0 4px;
+  }
+
+  .ref p {
+    margin: 0 0 18px;
+    opacity: 0.75;
+    max-width: 70ch;
+  }
+
+  .ref table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .ref td,
+  .ref th {
+    padding: 8px 12px 8px 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--bg) 22%, transparent);
+    text-align: start;
+    vertical-align: top;
+  }
+
+  .ref th {
+    font-size: 0.8rem;
+    opacity: 0.7;
+    font-weight: 600;
+  }
+
+  .ref code {
+    font: 0.875rem var(--font-mono);
+    color: inherit;
+    background: none;
+    padding: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* A pattern and its example are read as one token, so they don't break mid-way. */
+  @media (min-width: 601px) {
+    .ref td:first-child code,
+    .ref td:last-child code {
+      white-space: nowrap;
+    }
+  }
+
+  .ref .k {
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    /* The accent is drawn for a dark page; on this band's light ground use the text's. */
+    .ref .k {
+      color: inherit;
+      text-decoration: underline;
+    }
+  }
+
+  .ref .cols {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 36px;
+  }
+
+  @media (max-width: 860px) {
+    .ref .cols {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 600px) {
+    .ref {
+      padding-inline: 18px;
+    }
+
+    .stack {
+      font-size: 0.8rem;
+    }
+
+    .stack thead {
+      display: none;
+    }
+
+    .stack tr {
+      display: grid;
+      padding-block: 10px;
+      border-bottom: 1px solid color-mix(in srgb, var(--bg) 22%, transparent);
+    }
+
+    .stack td {
+      display: flow-root;
+      border: 0;
+      padding: 3px 0 3px 6.5em;
+    }
+
+    .stack td::before {
+      content: attr(data-label);
+      float: left;
+      width: 6em;
+      margin-left: -6.5em;
+      opacity: 0.7;
+    }
+  }
+</style>
