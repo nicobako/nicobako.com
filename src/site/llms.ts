@@ -644,8 +644,9 @@ Rules that hold for every tool:
 - An unknown parameter is ignored. A **bad value is not**: the page loads and shows the
   problem where its control is, rather than returning an error. Nothing you build will
   fail loudly, so check values against the vocabularies below.
-- Every page works offline once visited, but notation playback fetches soundfonts from a
-  CDN at the first Play. A link will draw offline; it may not sound.`,
+- Every page works offline once visited, and notation plays offline on the default piano.
+  A tune that sets another instrument (\`%%MIDI program\`, drums) fetches that
+  instrument's samples from a CDN at the first Play, so offline it will draw but not sound.`,
 
     `## Choosing a tool
 
