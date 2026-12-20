@@ -1,6 +1,7 @@
 import abcjs from "abcjs";
 import type { SynthObjectController, TuneObject } from "abcjs";
 import "abcjs/abcjs-audio.css";
+import { soundFontOptions } from "./soundfont.ts";
 
 /**
  * One rendered tune that can be redrawn: notation, warnings, playback, and — where its
@@ -159,7 +160,10 @@ export class Track {
       // transposing-instrument offset and subtracts it back out of the MIDI so
       // the sound stays at concert pitch. Pass a matching midiTranspose so
       // playback follows the notation. (see abc_midi_sequencer.js)
-      void this.synthControl.setTune(tune, false, { midiTranspose: this.effective() });
+      void this.synthControl.setTune(tune, false, {
+        midiTranspose: this.effective(),
+        ...soundFontOptions(this.source),
+      });
       // abcjs's SynthController only primes audio for a tune the first time
       // Play is pressed: setTune() never clears the isLoaded/isLoading flags
       // it sets during that first priming, so without this, editing after
@@ -184,7 +188,7 @@ export class Track {
   private async downloadWav(): Promise<void> {
     if (!this.tune) return;
     const midiBuffer = new abcjs.synth.CreateSynth();
-    await midiBuffer.init({ visualObj: this.tune, options: { midiTranspose: this.effective() } });
+    await midiBuffer.init({ visualObj: this.tune, options: { midiTranspose: this.effective(), ...soundFontOptions(this.source) } });
     await midiBuffer.prime();
     triggerDownload(midiBuffer.download(), `${fileBaseName(this.tune)}.wav`);
   }

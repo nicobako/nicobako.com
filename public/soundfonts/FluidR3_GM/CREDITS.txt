@@ -1,0 +1,10 @@
+acoustic_grand_piano-mp3/
+
+Rendered from the FluidR3_GM SoundFont by Frank Wen, as published in
+midi-js-soundfonts by Benjamin Gleitzman:
+https://github.com/gleitz/midi-js-soundfonts
+
+Licensed under Creative Commons Attribution 3.0:
+https://creativecommons.org/licenses/by/3.0/us/
+
+The files are unmodified.
