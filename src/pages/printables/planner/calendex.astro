@@ -4,15 +4,19 @@
 // so each time frame is a table with a period per row and a cell for page
 // numbers.
 //
-// Left page, the long frames: years and quarters stacked beside the months,
-// and the year's 53 ISO weeks in three tables across the foot. Right page,
-// the days: the classic calendex grid, the day of the month down the side and
-// a month per column, 372 cells for 365 days, with the dates no year has
-// hatched out.
+// Two sheets, four A5 pages, in the order they sit in the binder:
 //
-// Nothing runs across the cut, so the two pages are independent; each block
-// grows in proportion to its rows (plus a line for its headings), which keeps
-// a row about the same height wherever it is on the page.
+//   1. years, quarters and months, stacked;
+//   2. the year's 53 ISO weeks, in two tables side by side;
+//   3. and 4. the days: the classic calendex grid, the day of the month down
+//      the side and a month per column, January to June on the left page and
+//      July to December on the right, with the dates no year has hatched out.
+//
+// The first sheet's pages are independent; the second's rows run across the
+// cut, so both its pages carry the same heading and the day number, which
+// keeps the rows level and each half readable once the sheet is cut. Each
+// block grows in proportion to its rows (plus a line for its headings), so a
+// row is about the same height wherever it is on a page.
 import Layout from "../../../layouts/Layout.astro";
 import PlannerSpread from "../../../components/PlannerSpread.astro";
 import Page from "../../../components/paper/Page.astro";
@@ -32,52 +36,57 @@ import {
 function frame(label: string, labelWidth = 1): PaperColumn[] {
   return [
     { label, width: labelWidth, centre: true },
-    { label: "Pages", width: 4 },
+    { label: "Pages", width: 5 },
   ];
 }
 
-const WEEK_BANDS = weekBands(3);
-const WEEK_ROWS = WEEK_BANDS[0].length;
+const WEEK_BANDS = weekBands(2);
 
 // What a block costs above its rows: its heading and its table's heading.
 const HEAD = 2;
-const TOP_ROWS = YEARS + QUARTERS.length + 2 * HEAD;
 ---
 
 <Layout title="Calendex — Nico Bako">
   <h1 class="no-print">Calendex</h1>
   <PlannerSpread>
     <Page slot="left" gap={0.7}>
-      <div class="columns" style={`flex-grow: ${TOP_ROWS};`}>
-        <div class="column">
-          <Block label="Years" grow={YEARS + HEAD}>
-            <Table columns={frame("Year", 1.6)} rows={YEARS} />
-          </Block>
-          <Block label="Quarters" grow={QUARTERS.length + HEAD}>
-            <Table columns={frame("")} rowLabels={QUARTERS} />
-          </Block>
-        </div>
-        <div class="column">
-          <Block label="Months" dated>
-            <Table columns={frame("")} rowLabels={MONTHS} />
-          </Block>
-        </div>
-      </div>
+      <Block label="Years" grow={YEARS + HEAD}>
+        <Table columns={frame("Year", 1.4)} rows={YEARS} />
+      </Block>
+      <Block label="Quarters" grow={QUARTERS.length + HEAD}>
+        <Table columns={frame("")} rowLabels={QUARTERS} />
+      </Block>
+      <Block label="Months" dated grow={MONTHS.length + HEAD}>
+        <Table columns={frame("")} rowLabels={MONTHS} />
+      </Block>
+    </Page>
 
-      <Block label="Weeks" dated grow={WEEK_ROWS + HEAD}>
+    <Page slot="right" gap={0.7}>
+      <Block label="Weeks" dated>
         <div class="columns">
           {WEEK_BANDS.map((labels) => <Table columns={frame("")} rowLabels={labels} />)}
         </div>
+      </Block>
+    </Page>
+  </PlannerSpread>
+
+  <PlannerSpread>
+    <Page slot="left" gap={0.7}>
+      <Block label="Days" dated>
+        <Table
+          columns={dayGridColumns("first", 3)}
+          rowLabels={DAY_ROWS}
+          shade={noSuchDay("first")}
+        />
       </Block>
     </Page>
 
     <Page slot="right" gap={0.7}>
       <Block label="Days" dated>
         <Table
-          columns={dayGridColumns(2)}
+          columns={dayGridColumns("second", 3)}
           rowLabels={DAY_ROWS}
-          shade={noSuchDay}
-          minHeight={1.2}
+          shade={noSuchDay("second")}
         />
       </Block>
     </Page>
@@ -91,13 +100,5 @@ const TOP_ROWS = YEARS + QUARTERS.length + 2 * HEAD;
     gap: 0.9em;
     flex: 1 1 0;
     min-height: 0;
-  }
-
-  .column {
-    display: flex;
-    flex-direction: column;
-    gap: 0.7em;
-    flex: 1 1 0;
-    min-width: 0;
   }
 </style>

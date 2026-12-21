@@ -49,18 +49,36 @@ const MONTH_LENGTHS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 /** The day grid's rows: the days of the month. */
 export const DAY_ROWS = Array.from({ length: 31 }, (_, i) => String(i + 1));
 
-/** The day grid's columns: the day number, then a month per column. */
-export function dayGridColumns(monthWidth: number): PaperColumn[] {
+/**
+ * The day grid is split at the cut: January to June on one page, July to
+ * December on the other, a row per day of the month running across both.
+ */
+export type HalfYear = "first" | "second";
+
+function monthIndices(half: HalfYear): number[] {
+  const from = half === "first" ? 0 : 6;
+  return Array.from({ length: 6 }, (_, i) => from + i);
+}
+
+/** One page of the day grid's columns: the day number, then a month each. */
+export function dayGridColumns(half: HalfYear, monthWidth: number): PaperColumn[] {
   return [
     { label: "", width: 1, centre: true },
-    ...MONTHS.map((label) => ({ label, width: monthWidth, centre: true })),
+    ...monthIndices(half).map((m) => ({
+      label: MONTHS[m],
+      width: monthWidth,
+      centre: true,
+    })),
   ];
 }
 
 /**
- * Whether a cell of the day grid is a date no year has: row 30 of February,
- * row 31 of April. `row` counts from 0; `column` 0 is the day number.
+ * Whether a cell on one page of the day grid is a date no year has: row 30
+ * of February, row 31 of April. `row` counts from 0; `column` 0 is the day
+ * number.
  */
-export function noSuchDay(row: number, column: number): boolean {
-  return column > 0 && row + 1 > MONTH_LENGTHS[column - 1];
+export function noSuchDay(half: HalfYear): (row: number, column: number) => boolean {
+  const months = monthIndices(half);
+  return (row, column) =>
+    column > 0 && row + 1 > MONTH_LENGTHS[months[column - 1]];
 }

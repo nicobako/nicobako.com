@@ -397,7 +397,9 @@ comes back.
 
 #### Planner
 
-`/printables/planner/*` is the A5 binder: eighteen sheets, each one A4 page.
+`/printables/planner/*` is the A5 binder: eighteen pages, each one A4 sheet except the calendex,
+which is two — a page may stack several `PlannerSpread`s, and each prints on its
+own sheet.
 
 The whole section rests on one arrangement, not on one paper size, which
 `printables/planner/spread.ts` states and every component derives from: **a

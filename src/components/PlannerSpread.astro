@@ -13,6 +13,9 @@
 //     <Page slot="right">…</Page>
 //   </PlannerSpread>
 //
+// A page may hold more than one, for a set of sheets that belong together
+// (the calendex is two); each prints on its own sheet of paper.
+//
 // Both halves are punched along the cut, so a page's margins mirror: the
 // gutter is always the edge nearest the middle of the sheet. See the module's
 // comment for why that is the arrangement that makes the sheet a spread.
@@ -100,6 +103,12 @@ const tickLength = sheet.height / 35;
     width: 100%;
   }
 
+  /* A page that is more than one sheet stacks them: apart on screen, and a
+     sheet to each printed page. */
+  .spread-frame + .spread-frame {
+    margin-top: 2rem;
+  }
+
   /* The sheet is what everything inside it measures itself against: one
      millimetre, `--mm`, is a fixed share of the sheet's own width, whatever
      width the sheet ends up with. On screen that is the column it sits in; on
@@ -179,6 +188,11 @@ const tickLength = sheet.height / 35;
     */
     .spread-frame {
       width: auto;
+    }
+
+    .spread-frame + .spread-frame {
+      margin-top: 0;
+      break-before: page;
     }
 
     .spread-sheet {
