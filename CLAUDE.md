@@ -398,7 +398,7 @@ comes back.
 #### Planner
 
 `/printables/planner/*` is the A5 binder: eighteen pages, each one A4 sheet except the calendex,
-which is two — a page may stack several `PlannerSpread`s, and each prints on its
+which is three — a page may stack several `PlannerSpread`s, and each prints on its
 own sheet.
 
 The whole section rests on one arrangement, not on one paper size, which
@@ -476,6 +476,12 @@ why the cut is drawn.
   ticked rather than written in. `printables/planner/periods.ts` holds the
   period columns. A heading row that is written in rather than printed (the
   years) takes `Table`'s `headHeight`.
+- The **calendex** (`printables/planner/calendex.ts`) is the one sheet set laid
+  on a fixed grid rather than filling its pages: `Table`'s `cell` prop makes
+  every row one 5 mm cell and every column a whole number of them, so its
+  tables line up like graph paper and the spare height is left at the foot.
+  Years, quarters and months on page 1, ISO weeks 1–26 | 27–53 on page 2, then
+  the day grid a quarter to a page.
 - `printables/planner/days.ts` holds that split (`dayRows`, `dayColumns`), so
   no page counts to 16 itself.
 - `printables/japanese/kana.ts` is the gojūon as one table, not two: a row

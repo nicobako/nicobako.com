@@ -38,6 +38,14 @@ interface Props {
    * 0: a date that no year has, on a grid of the days of every month.
    */
   shade?: (row: number, column: number) => boolean;
+  /**
+   * Lay the table on a square grid instead of filling the space: every row,
+   * the heading row included, is one cell tall, and a column's `width` is a
+   * whole number of cells rather than a share. The size of a cell, in `em`.
+   * The table then keeps its own size, so tables on one page that share a
+   * cell size line up like graph paper.
+   */
+  cell?: number;
 }
 
 const {
@@ -47,6 +55,7 @@ const {
   minHeight = 1.5,
   headHeight,
   shade = () => false,
+  cell,
 } = Astro.props;
 
 if (rowLabels === undefined && rows === undefined) {
@@ -61,17 +70,24 @@ const total = columns.reduce((sum, column) => sum + (column.width ?? 1), 0);
 // Percentages, because the table is laid out `fixed`: the browser then takes
 // the heading row's widths as the whole table's, and no cell's contents can
 // widen a column later.
-const widths = columns.map(
-  (column) => `${(((column.width ?? 1) / total) * 100).toFixed(3)}%`,
+// On a grid, a column is its cells and the table is the sum of them.
+const widths = columns.map((column) =>
+  cell === undefined
+    ? `${(((column.width ?? 1) / total) * 100).toFixed(3)}%`
+    : `${((column.width ?? 1) * cell).toFixed(4)}em`,
 );
+
+const sizing =
+  cell === undefined
+    ? `--min-height: ${minHeight}em;${
+        headHeight === undefined ? "" : ` --head-height: ${headHeight}em;`
+      }`
+    : `--min-height: ${cell}em; --head-height: ${cell}em; width: ${(
+        total * cell
+      ).toFixed(4)}em;`;
 ---
 
-<table
-  class="sheet-table"
-  style={`--min-height: ${minHeight}em;${
-    headHeight === undefined ? "" : ` --head-height: ${headHeight}em;`
-  }`}
->
+<table class:list={["sheet-table", { grid: cell !== undefined }]} style={sizing}>
   <thead>
     <tr>
       {
@@ -105,6 +121,24 @@ const widths = columns.map(
     table-layout: fixed;
     border-collapse: collapse;
     text-align: left;
+  }
+
+  /* On a grid the table is exactly its cells: it neither grows into the
+     page nor shrinks, and every row is the cell's height to the hundredth,
+     which is what keeps 31 rows on the 5 mm lines rather than drifting off
+     them by the width of a border each. */
+  .sheet-table.grid {
+    flex: none;
+  }
+
+  .sheet-table.grid tr {
+    height: var(--min-height);
+  }
+
+  .sheet-table.grid th,
+  .sheet-table.grid td {
+    box-sizing: border-box;
+    padding-block: 0;
   }
 
   th {
