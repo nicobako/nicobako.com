@@ -27,13 +27,29 @@ export const PAGE_CELLS = { across: 24, down: 38 };
 /** Blank rows for the years, written in. */
 export const YEARS = 6;
 
-/** Two years of quarters, so the next year's can go in before this one ends. */
-export const QUARTERS = ["Q1", "Q2", "Q3", "Q4", "Q1", "Q2", "Q3", "Q4"];
-
 export const MONTHS = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
+
+/**
+ * How many years the quarters and the months each run to, so that the next
+ * year's can go in before this one ends. Each year is a run of rows with a
+ * cell beside it to write the year in, since the sheet prints none.
+ */
+export const QUARTER_YEARS = 4;
+export const MONTH_YEARS = 2;
+
+const QUARTER_NAMES = ["Q1", "Q2", "Q3", "Q4"];
+
+function repeat(labels: string[], years: number): string[] {
+  return Array.from({ length: years }, () => labels).flat();
+}
+
+export const QUARTERS = repeat(QUARTER_NAMES, QUARTER_YEARS);
+export const QUARTERS_PER_YEAR = QUARTER_NAMES.length;
+export const MONTH_ROWS = repeat(MONTHS, MONTH_YEARS);
+export const MONTHS_PER_YEAR = MONTHS.length;
 
 /**
  * The year's ISO weeks, a page each half: 1–26, then 27–53, which carries

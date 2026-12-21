@@ -46,6 +46,15 @@ interface Props {
    * cell size line up like graph paper.
    */
   cell?: number;
+  /**
+   * A leading column whose cells each span `rows` body rows: somewhere to
+   * write what a run of rows has in common — the year over four quarters or
+   * twelve months, on an undated sheet that holds more than one year. A
+   * heavier rule closes each run across the whole table. It comes before
+   * `columns`, and `shade`'s column numbers and the row label's place do not
+   * count it.
+   */
+  group?: { label: string; width: number; rows: number };
 }
 
 const {
@@ -56,6 +65,7 @@ const {
   headHeight,
   shade = () => false,
   cell,
+  group,
 } = Astro.props;
 
 if (rowLabels === undefined && rows === undefined) {
@@ -66,12 +76,15 @@ if (rowLabels === undefined && rows === undefined) {
 const bodyRows: string[] =
   rowLabels ?? Array.from({ length: rows ?? 0 }, () => "");
 
-const total = columns.reduce((sum, column) => sum + (column.width ?? 1), 0);
+// The group column is laid out like any other; only the body treats it apart.
+const laidOut: PaperColumn[] =
+  group === undefined ? columns : [{ label: group.label, width: group.width, centre: true }, ...columns];
+const total = laidOut.reduce((sum, column) => sum + (column.width ?? 1), 0);
 // Percentages, because the table is laid out `fixed`: the browser then takes
 // the heading row's widths as the whole table's, and no cell's contents can
 // widen a column later.
 // On a grid, a column is its cells and the table is the sum of them.
-const widths = columns.map((column) =>
+const widths = laidOut.map((column) =>
   cell === undefined
     ? `${(((column.width ?? 1) / total) * 100).toFixed(3)}%`
     : `${((column.width ?? 1) * cell).toFixed(4)}em`,
@@ -91,7 +104,7 @@ const sizing =
   <thead>
     <tr>
       {
-        columns.map((column, i) => (
+        laidOut.map((column, i) => (
           <th class:list={[{ centre: column.centre }]} style={`width: ${widths[i]};`}>
             {column.label}
           </th>
@@ -102,7 +115,21 @@ const sizing =
   <tbody>
     {
       bodyRows.map((label, row) => (
-        <tr>
+        <tr
+          class:list={[
+            {
+              "group-end":
+                group !== undefined &&
+                ((row + 1) % group.rows === 0 || row === bodyRows.length - 1),
+            },
+          ]}
+        >
+          {group !== undefined && row % group.rows === 0 && (
+            <td
+              class="group"
+              rowspan={Math.min(group.rows, bodyRows.length - row)}
+            />
+          )}
           {columns.map((column, i) => (
             <td class:list={[{ centre: column.centre, shaded: shade(row, i) }]}>
               {i === 0 && label}
@@ -184,6 +211,21 @@ const sizing =
     );
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+
+  /* A run of grouped rows ends on the heading's weight of rule, so the year
+     reads as a band; the group's own cell is closed the same way. */
+  tr.group-end td,
+  td.group {
+    border-bottom-width: 0.09em;
+    border-bottom-color: var(--text);
+  }
+
+  /* Only the first row of a run holds the group's cell, so the rows under it
+     start with an ordinary cell that has no cell before it to draw the line
+     between them; the group's cell draws it instead. */
+  td.group {
+    border-right: 0.04em solid var(--muted);
   }
 
   /* A vertical hairline between columns, thinner than the rules: it is there

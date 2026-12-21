@@ -6,7 +6,7 @@
 //
 // Eight sheets, sixteen A5 pages, in the order they sit in the binder:
 //
-//   sheet 1  years and quarters | months
+//   sheet 1  years and four years of quarters | two years of months
 //   sheet 2  ISO weeks 1–26 | 27–53
 //   3–8      the days, a month to a page: January | February, and on.
 //
@@ -31,6 +31,9 @@ import {
   YEARS,
   QUARTERS,
   MONTHS,
+  MONTH_ROWS,
+  MONTHS_PER_YEAR,
+  QUARTERS_PER_YEAR,
   WEEK_HALVES,
   DAY_ROWS,
   MONTH_SHEETS,
@@ -44,12 +47,24 @@ const { across, down } = PAGE_CELLS;
 // Every table is a period's label, two cells, then page numbers to the full
 // width of the grid — so every table on every page shares its column line.
 const LABEL_CELLS = 2;
-function frame(label: string): PaperColumn[] {
+function frame(label: string, width = across): PaperColumn[] {
   return [
     { label, width: LABEL_CELLS, centre: true },
-    { label: "Pages", width: across - LABEL_CELLS },
+    { label: "Pages", width: width - LABEL_CELLS },
   ];
 }
+
+// The quarters and months run over several years, so each year's rows have a
+// cell beside them, three wide, to write the year in. The years table's own
+// label column is the same three cells, so the line after the year falls in
+// the same place on all three tables of the first sheet.
+const YEAR_CELLS = 3;
+const yearsFrame: PaperColumn[] = [
+  { label: "Year", width: YEAR_CELLS, centre: true },
+  { label: "Pages", width: across - YEAR_CELLS },
+];
+const inYears = frame("", across - YEAR_CELLS);
+const yearGroup = (rows: number) => ({ label: "Year", width: YEAR_CELLS, rows });
 ---
 
 <Layout title="Calendex — Nico Bako">
@@ -59,20 +74,28 @@ function frame(label: string): PaperColumn[] {
       <GraphPage slot="left" cell={CELL} across={across} down={down}>
         <section class="frame">
           <div class="frame-heading"><Heading text="Years" level="section" /></div>
-          <Table columns={frame("Year")} rows={YEARS} cell={CELL} />
+          <Table columns={yearsFrame} rows={YEARS} cell={CELL} />
         </section>
         <section class="frame">
           <div class="frame-heading"><Heading text="Quarters" level="section" /></div>
-          <Table columns={frame("")} rowLabels={QUARTERS} cell={CELL} />
+          <Table
+            columns={inYears}
+            rowLabels={QUARTERS}
+            group={yearGroup(QUARTERS_PER_YEAR)}
+            cell={CELL}
+          />
         </section>
       </GraphPage>
 
       <GraphPage slot="right" cell={CELL} across={across} down={down}>
         <section class="frame">
-          <div class="frame-heading">
-            <Heading text="Months" level="section" dated />
-          </div>
-          <Table columns={frame("")} rowLabels={MONTHS} cell={CELL} />
+          <div class="frame-heading"><Heading text="Months" level="section" /></div>
+          <Table
+            columns={inYears}
+            rowLabels={MONTH_ROWS}
+            group={yearGroup(MONTHS_PER_YEAR)}
+            cell={CELL}
+          />
         </section>
       </GraphPage>
     </PlannerSpread>
