@@ -33,9 +33,21 @@ interface Props {
    * label's own height.
    */
   headHeight?: number;
+  /**
+   * Cells to shade as not for writing in, by body row and column, both from
+   * 0: a date that no year has, on a grid of the days of every month.
+   */
+  shade?: (row: number, column: number) => boolean;
 }
 
-const { columns, rows, rowLabels, minHeight = 1.5, headHeight } = Astro.props;
+const {
+  columns,
+  rows,
+  rowLabels,
+  minHeight = 1.5,
+  headHeight,
+  shade = () => false,
+} = Astro.props;
 
 if (rowLabels === undefined && rows === undefined) {
   throw new Error("A table needs either `rows` or `rowLabels`");
@@ -73,10 +85,12 @@ const widths = columns.map(
   </thead>
   <tbody>
     {
-      bodyRows.map((label) => (
+      bodyRows.map((label, row) => (
         <tr>
           {columns.map((column, i) => (
-            <td class:list={[{ centre: column.centre }]}>{i === 0 && label}</td>
+            <td class:list={[{ centre: column.centre, shaded: shade(row, i) }]}>
+              {i === 0 && label}
+            </td>
           ))}
         </tr>
       ))
@@ -123,6 +137,19 @@ const widths = columns.map(
     color: var(--muted);
     padding: 0 0.3em;
     border-bottom: 0.06em solid var(--muted);
+  }
+
+  /* Hatched rather than filled: a hatch still reads as "not here" in
+     greyscale and at low toner. Backgrounds are dropped in print unless the
+     cell asks to keep them. */
+  td.shaded {
+    background: repeating-linear-gradient(
+      -45deg,
+      var(--muted) 0 0.04em,
+      transparent 0.04em 0.35em
+    );
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 
   /* A vertical hairline between columns, thinner than the rules: it is there

@@ -1,0 +1,103 @@
+---
+// The calendex: an index by date. A future thing is written down on whatever
+// page it lands on, and that page's number goes in the row for when it is —
+// so each time frame is a table with a period per row and a cell for page
+// numbers.
+//
+// Left page, the long frames: years and quarters stacked beside the months,
+// and the year's 53 ISO weeks in three tables across the foot. Right page,
+// the days: the classic calendex grid, the day of the month down the side and
+// a month per column, 372 cells for 365 days, with the dates no year has
+// hatched out.
+//
+// Nothing runs across the cut, so the two pages are independent; each block
+// grows in proportion to its rows (plus a line for its headings), which keeps
+// a row about the same height wherever it is on the page.
+import Layout from "../../../layouts/Layout.astro";
+import PlannerSpread from "../../../components/PlannerSpread.astro";
+import Page from "../../../components/paper/Page.astro";
+import Block from "../../../components/paper/Block.astro";
+import Table, { type PaperColumn } from "../../../components/paper/Table.astro";
+import {
+  YEARS,
+  QUARTERS,
+  MONTHS,
+  weekBands,
+  DAY_ROWS,
+  dayGridColumns,
+  noSuchDay,
+} from "../../../printables/planner/calendex.ts";
+
+// A period's label, then a wide cell for page numbers.
+function frame(label: string, labelWidth = 1): PaperColumn[] {
+  return [
+    { label, width: labelWidth, centre: true },
+    { label: "Pages", width: 4 },
+  ];
+}
+
+const WEEK_BANDS = weekBands(3);
+const WEEK_ROWS = WEEK_BANDS[0].length;
+
+// What a block costs above its rows: its heading and its table's heading.
+const HEAD = 2;
+const TOP_ROWS = YEARS + QUARTERS.length + 2 * HEAD;
+---
+
+<Layout title="Calendex — Nico Bako">
+  <h1 class="no-print">Calendex</h1>
+  <PlannerSpread>
+    <Page slot="left" gap={0.7}>
+      <div class="columns" style={`flex-grow: ${TOP_ROWS};`}>
+        <div class="column">
+          <Block label="Years" grow={YEARS + HEAD}>
+            <Table columns={frame("Year", 1.6)} rows={YEARS} />
+          </Block>
+          <Block label="Quarters" grow={QUARTERS.length + HEAD}>
+            <Table columns={frame("")} rowLabels={QUARTERS} />
+          </Block>
+        </div>
+        <div class="column">
+          <Block label="Months" dated>
+            <Table columns={frame("")} rowLabels={MONTHS} />
+          </Block>
+        </div>
+      </div>
+
+      <Block label="Weeks" dated grow={WEEK_ROWS + HEAD}>
+        <div class="columns">
+          {WEEK_BANDS.map((labels) => <Table columns={frame("")} rowLabels={labels} />)}
+        </div>
+      </Block>
+    </Page>
+
+    <Page slot="right" gap={0.7}>
+      <Block label="Days" dated>
+        <Table
+          columns={dayGridColumns(2)}
+          rowLabels={DAY_ROWS}
+          shade={noSuchDay}
+          minHeight={1.2}
+        />
+      </Block>
+    </Page>
+  </PlannerSpread>
+</Layout>
+
+<style>
+  /* Tables side by side, sharing the width equally and the height fully. */
+  .columns {
+    display: flex;
+    gap: 0.9em;
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  .column {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7em;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+</style>

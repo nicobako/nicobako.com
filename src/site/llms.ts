@@ -593,7 +593,7 @@ printables are laid out for a particular sheet of paper.
 
 ${groups.join("\n")}
 
-The planner is seventeen A5 sheets, each its own route under \`/printables/planner/\`, and
+The planner is eighteen A4 sheets, each its own route under \`/printables/planner/\`, and
 the bookmark calendar has a page per year under \`/printables/bookmark-calendar/\`.`;
 }
 

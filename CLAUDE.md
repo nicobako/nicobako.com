@@ -62,10 +62,10 @@ Requires Node `>=22.12.0`.
 | `/music/etudes/`, `/music/etudes/{ascending-and-descending-on-a-string,shift-isolation}` | `src/pages/music/etudes/` |
 | `/timers/`, `/timers/{timer,stopwatch,pomodoro,interval,meditation,noise}` | `src/pages/timers/` |
 | `/printables/`, `/printables/bookmark-calendar` (+ a page per year), `/printables/sketchbook` | `src/pages/printables/` |
-| `/printables/planner/`, `/printables/planner/{yearly,quarterly,monthly,weekly,week-at-a-glance,lists,index-sheet,habits,recurring,recurring-weekly,recurring-daily,budget,calories,mood,practice,japanese-kana,japanese-kanji}` | `src/pages/printables/planner/` |
+| `/printables/planner/`, `/printables/planner/{yearly,quarterly,monthly,weekly,week-at-a-glance,lists,index-sheet,calendex,habits,recurring,recurring-weekly,recurring-daily,budget,calories,mood,practice,japanese-kana,japanese-kanji}` | `src/pages/printables/planner/` |
 | `/offline` | `src/pages/offline.astro` |
 
-47 pages, plus one per article. Keep it that way: every page is precached by the
+48 pages, plus one per article. Keep it that way: every page is precached by the
 service worker, so a new one costs install size as well as attention. An article
 is the one page type that may be added freely — that is what the section is for.
 
@@ -397,7 +397,7 @@ comes back.
 
 #### Planner
 
-`/printables/planner/*` is the A5 binder: seventeen sheets, each one A4 page.
+`/printables/planner/*` is the A5 binder: eighteen sheets, each one A4 page.
 
 The whole section rests on one arrangement, not on one paper size, which
 `printables/planner/spread.ts` states and every component derives from: **a
