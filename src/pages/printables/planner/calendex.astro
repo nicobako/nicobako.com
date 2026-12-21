@@ -4,137 +4,152 @@
 // so each time frame is a table with a period per row and a cell for page
 // numbers.
 //
-// Three sheets, six A5 pages, in the order they sit in the binder:
+// Eight sheets, sixteen A5 pages, in the order they sit in the binder:
 //
-//   1. years, quarters and months, stacked;
-//   2. the year's ISO weeks, 1–26 and 27–53 side by side;
-//   3.–6. the days: the classic calendex grid, the day of the month down the
-//      side and a month per column, a quarter to a page — Q1 | Q2 on one
-//      sheet, Q3 | Q4 on the next — with the dates no year has hatched out.
+//   sheet 1  years and quarters | months
+//   sheet 2  ISO weeks 1–26 | 27–53
+//   3–8      the days, a month to a page: January | February, and on.
 //
-// Everything is drawn on one 5 mm grid, like graph paper: a heading, a table's
-// heading row, each row and the gap between two tables are one cell tall, and
-// every column is a whole number of cells. So no table stretches to fill its
-// page; each is the size of its cells, and the page's spare height is left at
-// the foot. An A5 page's writing area is 24 cells across and 38 down.
+// Everything is drawn on one 5 mm grid, and the grid is printed faintly
+// behind it like graph paper: a heading, a table's heading row, each row and
+// the gap between two tables are one cell tall, and every column is a whole
+// number of cells. No table stretches to fill its page; each is the size of
+// its cells, and what is left of the page is squared paper.
 //
-// The day sheets' rows run across the cut, so both pages carry the same
-// heading and the day number, which keeps the rows level and each half
-// readable once the sheet is cut.
+// The sheet is a dark grey rather than black, lines and type alike, with the
+// grid a light grey under it: the tables are something to write over, and the
+// writing should be the darkest thing on the page.
 import Layout from "../../../layouts/Layout.astro";
 import PlannerSpread from "../../../components/PlannerSpread.astro";
-import Page from "../../../components/paper/Page.astro";
+import GraphPage from "../../../components/paper/GraphPage.astro";
 import Heading from "../../../components/paper/Heading.astro";
 import Table, { type PaperColumn } from "../../../components/paper/Table.astro";
 import { DEFAULT_SHEET } from "../../../printables/planner/spread.ts";
 import {
   CELL_MM,
+  PAGE_CELLS,
   YEARS,
   QUARTERS,
   MONTHS,
-  WEEK_COLUMNS,
+  WEEK_HALVES,
   DAY_ROWS,
-  QUARTER_INDICES,
-  dayGridColumns,
+  MONTH_SHEETS,
   noSuchDay,
-  type Quarter,
 } from "../../../printables/planner/calendex.ts";
 
 // A cell in `em`: the paper parts are sized off the sheet's body size.
 const CELL = CELL_MM / DEFAULT_SHEET.baseFont;
+const { across, down } = PAGE_CELLS;
 
-// A period's label, then a cell for page numbers; both in cells.
-function frame(label: string, labelCells: number, pageCells: number): PaperColumn[] {
+// Every table is a period's label, two cells, then page numbers to the full
+// width of the grid — so every table on every page shares its column line.
+const LABEL_CELLS = 2;
+function frame(label: string): PaperColumn[] {
   return [
-    { label, width: labelCells, centre: true },
-    { label: "Pages", width: pageCells },
+    { label, width: LABEL_CELLS, centre: true },
+    { label: "Pages", width: across - LABEL_CELLS },
   ];
 }
-
-// Page 1: 3 + 21 = 24 cells, the full width.
-const longFrame = (label: string) => frame(label, 3, 21);
-// Page 2: two tables of 2 + 9 with a cell between them.
-const weekFrame = frame("", 2, 9);
-// The days: 2 + 3 × 7 = 23 cells, so a day is 35 mm wide.
-const DAY_CELLS = 2;
-const MONTH_CELLS = 7;
-
-// The day sheets, a pair of quarters each.
-const daySheets: [Quarter, Quarter][] = [
-  [QUARTER_INDICES[0], QUARTER_INDICES[1]],
-  [QUARTER_INDICES[2], QUARTER_INDICES[3]],
-];
 ---
 
 <Layout title="Calendex — Nico Bako">
   <h1 class="no-print">Calendex</h1>
-  <PlannerSpread>
-    <Page slot="left" gap={CELL}>
-      <section class="frame" style={`--cell: ${CELL}em;`}>
-        <div class="frame-heading"><Heading text="Years" level="section" /></div>
-        <Table columns={longFrame("Year")} rows={YEARS} cell={CELL} />
-      </section>
-      <section class="frame" style={`--cell: ${CELL}em;`}>
-        <div class="frame-heading"><Heading text="Quarters" level="section" /></div>
-        <Table columns={longFrame("")} rowLabels={QUARTERS} cell={CELL} />
-      </section>
-      <section class="frame" style={`--cell: ${CELL}em;`}>
-        <div class="frame-heading">
-          <Heading text="Months" level="section" dated />
-        </div>
-        <Table columns={longFrame("")} rowLabels={MONTHS} cell={CELL} />
-      </section>
-    </Page>
+  <div class="calendex" style={`--cell: ${CELL}em;`}>
+    <PlannerSpread>
+      <GraphPage slot="left" cell={CELL} across={across} down={down}>
+        <section class="frame">
+          <div class="frame-heading"><Heading text="Years" level="section" /></div>
+          <Table columns={frame("Year")} rows={YEARS} cell={CELL} />
+        </section>
+        <section class="frame">
+          <div class="frame-heading"><Heading text="Quarters" level="section" /></div>
+          <Table columns={frame("")} rowLabels={QUARTERS} cell={CELL} />
+        </section>
+      </GraphPage>
 
-    <Page slot="right" gap={CELL}>
-      <section class="frame" style={`--cell: ${CELL}em;`}>
-        <div class="frame-heading"><Heading text="Weeks" level="section" dated /></div>
-        <div class="side-by-side">
-          {WEEK_COLUMNS.map((labels) => (
-            <Table columns={weekFrame} rowLabels={labels} cell={CELL} />
-          ))}
-        </div>
-      </section>
-    </Page>
-  </PlannerSpread>
+      <GraphPage slot="right" cell={CELL} across={across} down={down}>
+        <section class="frame">
+          <div class="frame-heading">
+            <Heading text="Months" level="section" dated />
+          </div>
+          <Table columns={frame("")} rowLabels={MONTHS} cell={CELL} />
+        </section>
+      </GraphPage>
+    </PlannerSpread>
 
-  {
-    daySheets.map(([left, right]) => (
-      <PlannerSpread>
-        <Page slot="left" gap={CELL}>
-          <section class="frame" style={`--cell: ${CELL}em;`}>
-            <div class="frame-heading">
-              <Heading text="Days" level="section" dated />
-            </div>
-            <Table
-              columns={dayGridColumns(left, DAY_CELLS, MONTH_CELLS)}
-              rowLabels={DAY_ROWS}
-              shade={noSuchDay(left)}
-              cell={CELL}
-            />
-          </section>
-        </Page>
-        <Page slot="right" gap={CELL}>
-          <section class="frame" style={`--cell: ${CELL}em;`}>
-            <div class="frame-heading">
-              <Heading text="Days" level="section" dated />
-            </div>
-            <Table
-              columns={dayGridColumns(right, DAY_CELLS, MONTH_CELLS)}
-              rowLabels={DAY_ROWS}
-              shade={noSuchDay(right)}
-              cell={CELL}
-            />
-          </section>
-        </Page>
-      </PlannerSpread>
-    ))
-  }
+    <PlannerSpread>
+      <GraphPage slot="left" cell={CELL} across={across} down={down}>
+        <section class="frame">
+          <div class="frame-heading">
+            <Heading text="Weeks" level="section" dated />
+          </div>
+          <Table columns={frame("")} rowLabels={WEEK_HALVES[0]} cell={CELL} />
+        </section>
+      </GraphPage>
+
+      <GraphPage slot="right" cell={CELL} across={across} down={down}>
+        <section class="frame">
+          <div class="frame-heading">
+            <Heading text="Weeks" level="section" dated />
+          </div>
+          <Table columns={frame("")} rowLabels={WEEK_HALVES[1]} cell={CELL} />
+        </section>
+      </GraphPage>
+    </PlannerSpread>
+
+    {
+      MONTH_SHEETS.map(([left, right]) => (
+        <PlannerSpread>
+          <GraphPage slot="left" cell={CELL} across={across} down={down}>
+            <section class="frame">
+              <div class="frame-heading">
+                <Heading text={MONTHS[left]} level="section" dated />
+              </div>
+              <Table
+                columns={frame("")}
+                rowLabels={DAY_ROWS}
+                shade={noSuchDay(left)}
+                cell={CELL}
+              />
+            </section>
+          </GraphPage>
+          <GraphPage slot="right" cell={CELL} across={across} down={down}>
+            <section class="frame">
+              <div class="frame-heading">
+                <Heading text={MONTHS[right]} level="section" dated />
+              </div>
+              <Table
+                columns={frame("")}
+                rowLabels={DAY_ROWS}
+                shade={noSuchDay(right)}
+                cell={CELL}
+              />
+            </section>
+          </GraphPage>
+        </PlannerSpread>
+      ))
+    }
+  </div>
 </Layout>
 
 <style>
-  /* A heading and its table, the size of their cells and no bigger — in
-     width too, so the heading's rule ends where the table does. */
+  /* The sheet's two greys, both mixed from the theme's own ink and paper so
+     they follow it (and its print override) rather than being colours of
+     their own. `--ink` is computed here, on the wrapper, and handed to the
+     sheets inside as their text and line colours: a custom property cannot
+     be defined in terms of itself on one element, but it can be on the next. */
+  .calendex {
+    --ink: color-mix(in srgb, var(--text) 78%, var(--bg));
+    --grid-ink: color-mix(in srgb, var(--text) 16%, var(--bg));
+  }
+
+  .calendex > :global(*) {
+    --text: var(--ink);
+    --muted: var(--ink);
+    --grid-line: var(--grid-ink);
+  }
+
+  /* A heading and its table, the size of their cells and no bigger. */
   .frame {
     flex: none;
     align-self: flex-start;
@@ -148,13 +163,5 @@ const daySheets: [Quarter, Quarter][] = [
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
-    box-sizing: border-box;
-  }
-
-  /* The two week tables, a cell apart, tops level. */
-  .side-by-side {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--cell);
   }
 </style>

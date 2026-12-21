@@ -1,0 +1,87 @@
+---
+// A page on graph paper: a square grid printed faintly behind whatever is
+// stacked on it, starting at the page's top-left corner, so that parts laid
+// out in whole cells (a `Table` with `cell`) sit exactly on its lines.
+//
+// The grid covers whole cells only — `across` by `down` of them — rather than
+// running to the margins, so it never ends in a sliver of a square.
+//
+// Drawn as an SVG pattern, like `Grid`, because browsers leave CSS
+// backgrounds off paper and drop hairline gradient stops even when told to
+// print them. The lines take `--grid-line`, which the page using this sets;
+// without it they fall back to `--border`.
+interface Props {
+  /** One cell, in `em`. */
+  cell: number;
+  across: number;
+  down: number;
+  /** Space between the page's parts, in `em`. Default one cell. */
+  gap?: number;
+}
+
+const { cell, across, down, gap = cell } = Astro.props;
+const id = `graph-${String(cell).replace(".", "_")}`;
+const size = `${cell}em`;
+---
+
+<div class="graph-page" style={`--gap: ${gap}em;`}>
+  <svg
+    class="graph"
+    aria-hidden="true"
+    style={`width: ${across * cell}em; height: ${down * cell}em;`}
+  >
+    <defs>
+      <pattern id={id} patternUnits="userSpaceOnUse" width={size} height={size}>
+        <path class="line" d={`M0 0 H${cell * 100} M0 0 V${cell * 100}`} />
+      </pattern>
+    </defs>
+    <rect width="100%" height="100%" fill={`url(#${id})`} />
+    {/* The pattern draws each cell's top and left edge; this closes the
+        right and bottom of the last row and column. */}
+    <rect class="edge" width="100%" height="100%" />
+  </svg>
+  <div class="stack"><slot /></div>
+</div>
+
+<style>
+  .graph-page {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    line-height: 1.2;
+    color: var(--text);
+  }
+
+  .graph {
+    position: absolute;
+    top: 0;
+    left: 0;
+    overflow: visible;
+  }
+
+  /* The pattern tile is in em, but path data is unitless user space, so the
+     line is drawn long (in user units) and clipped by the tile. The tile also
+     clips the half of the stroke that falls before its own edge, so the line
+     is stroked twice as wide as it shows; the closing edge is not clipped. */
+  .line,
+  .edge {
+    fill: none;
+    stroke: var(--grid-line, var(--border));
+  }
+
+  .line {
+    stroke-width: 1.2;
+  }
+
+  .edge {
+    stroke-width: 0.6;
+  }
+
+  .stack {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap);
+    height: 100%;
+  }
+</style>

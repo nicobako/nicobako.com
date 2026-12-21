@@ -9,7 +9,20 @@
 // Like the rest of the binder it is undated. A quarter, a month, an ISO week
 // and a day of the month are the same in every year, so they are printed; the
 // years are blanks to write in.
-import type { PaperColumn } from "../../components/paper/Table.astro";
+
+/**
+ * The grid every table on the calendex is drawn on: rows and columns a whole
+ * number of 5 mm cells, like graph paper, and the grid itself printed faintly
+ * behind them, so that every table lines up with every other and with the
+ * squares around it.
+ */
+export const CELL_MM = 5;
+
+/**
+ * The cells an A5 page's writing area holds: 124 × 192 mm between the
+ * margins, so 24 whole cells across and 38 down.
+ */
+export const PAGE_CELLS = { across: 24, down: 38 };
 
 /** Blank rows for the years, written in. */
 export const YEARS = 6;
@@ -23,75 +36,41 @@ export const MONTHS = [
 ];
 
 /**
- * The year's ISO weeks, in two tables side by side: 1–26, a half year, and
- * then 27–53, which carries the 53rd week an ISO year has every five or six
- * years. The tables sit on the same grid, so the longer one simply runs a
- * row further.
+ * The year's ISO weeks, a page each half: 1–26, then 27–53, which carries
+ * the 53rd week an ISO year has every five or six years.
  */
 export const ISO_WEEKS = 53;
 const FIRST_HALF = 26;
 
-function weekRange(from: number, to: number): string[] {
+function range(from: number, to: number): string[] {
   return Array.from({ length: to - from + 1 }, (_, i) => String(from + i));
 }
 
-export const WEEK_COLUMNS: string[][] = [
-  weekRange(1, FIRST_HALF),
-  weekRange(FIRST_HALF + 1, ISO_WEEKS),
+export const WEEK_HALVES: [string[], string[]] = [
+  range(1, FIRST_HALF),
+  range(FIRST_HALF + 1, ISO_WEEKS),
 ];
 
 /**
- * How long each month is in a leap year. The day grid shades the days a
- * month never has; 29 February stays open, because some years have it.
+ * The days, a month to a page. Every page has 31 rows, so the two pages of a
+ * sheet stay level and every month's page is the same shape; the days a month
+ * never has are hatched out. Lengths are a leap year's, so 29 February stays
+ * open.
  */
 const MONTH_LENGTHS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
-/**
- * The grid every table on the calendex is drawn on: rows and columns a whole
- * number of 5 mm cells, like graph paper, so that every table on a page
- * lines up with every other.
- */
-export const CELL_MM = 5;
-
-/** The day grid's rows: the days of the month. */
-export const DAY_ROWS = Array.from({ length: 31 }, (_, i) => String(i + 1));
+export const DAY_ROWS = range(1, 31);
 
 /**
- * The day grid is a quarter to a page, three months across: January to
- * March on the left page of one sheet and April to June on the right, then
- * July to December the same way on the next. A row per day of the month runs
- * across both pages of a sheet.
+ * Whether a row of a month's page is a date no year has: rows 30 and 31 of
+ * February, row 31 of April. `row` counts from 0; `column` 0 is the day
+ * number, which stays readable.
  */
-export type Quarter = 0 | 1 | 2 | 3;
-export const QUARTER_INDICES: Quarter[] = [0, 1, 2, 3];
-
-function monthIndices(quarter: Quarter): number[] {
-  return [0, 1, 2].map((i) => quarter * 3 + i);
+export function noSuchDay(month: number): (row: number, column: number) => boolean {
+  return (row, column) => column > 0 && row + 1 > MONTH_LENGTHS[month];
 }
 
-/** One page of the day grid's columns: the day number, then a month each. */
-export function dayGridColumns(
-  quarter: Quarter,
-  dayWidth: number,
-  monthWidth: number,
-): PaperColumn[] {
-  return [
-    { label: "", width: dayWidth, centre: true },
-    ...monthIndices(quarter).map((m) => ({
-      label: MONTHS[m],
-      width: monthWidth,
-      centre: true,
-    })),
-  ];
-}
-
-/**
- * Whether a cell on one page of the day grid is a date no year has: row 30
- * of February, row 31 of April. `row` counts from 0; `column` 0 is the day
- * number.
- */
-export function noSuchDay(quarter: Quarter): (row: number, column: number) => boolean {
-  const months = monthIndices(quarter);
-  return (row, column) =>
-    column > 0 && row + 1 > MONTH_LENGTHS[months[column - 1]];
-}
+/** The months in sheet order: January | February, March | April, and on. */
+export const MONTH_SHEETS: [number, number][] = [0, 2, 4, 6, 8, 10].map(
+  (m) => [m, m + 1],
+);

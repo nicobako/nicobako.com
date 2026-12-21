@@ -390,7 +390,7 @@ comes back.
 - `calendar/calendar.ts` — ISO-8601 week maths and the row builders; `calendar/years.ts` decides which years get pages (one back, three forward — each is a real precached page, so keep the range small). Rendered by `components/BookmarkTable.astro` and `BookmarkSheet.astro`, with `YearPicker.astro` as a pair of links.
 - `booklet/mini-zine.ts` — the eight-page mini zine: one side of a landscape US Letter sheet, folded into a 2 × 4 grid with one slit along the middle crease, and collapsed into a booklet with no staples. It declares only the page layout (which page is in which panel, and which are upside down); the folds, the cut and each fold's direction are *derived*, because the paper is a single ring running through the pages in reading order — neighbouring panels are joined exactly when their pages are consecutive, a leaf folds printing-out, a spread folds printing-in. The module throws, failing the build, if a layout cannot form that ring.
 
-  `components/MiniZine.astro` is the sheet: eight named slots, `page-1` to `page-8`, in reading order and written the right way up; it places them (through `MiniZinePanel.astro`), turns over the upside-down ones, numbers the inside pages and draws the cut. `MiniZineSteps.astro` is the screen-only folding instructions. What goes in the slots comes from `components/paper/`, which is shared with the planner: `Page` (a stack with a `gap`), `CoverTitle`, `Heading` (`page` or `section` level, with an optional write-in rule for a date), `Block` (a named region that shares the page's spare height), `Blank`, `Box`, `Rules` (ruled lines, optionally numbered or with a checkbox), `Table` (columns as data, empty rows or printed row labels), `WritingBoxes` (田字格 squares), `KanaChart` and `Grid` (dots or squares, drawn as an SVG pattern because CSS background hairlines drop out of print). Everything in the folder is sized in `em`, so the same part works at any sheet's scale — this sheet sets a panel's font size to a tenth of a printed inch, a planner sheet sets it in millimetres. Astro only accepts static slot names, which is why the eight panels are written out rather than mapped.
+  `components/MiniZine.astro` is the sheet: eight named slots, `page-1` to `page-8`, in reading order and written the right way up; it places them (through `MiniZinePanel.astro`), turns over the upside-down ones, numbers the inside pages and draws the cut. `MiniZineSteps.astro` is the screen-only folding instructions. What goes in the slots comes from `components/paper/`, which is shared with the planner: `Page` (a stack with a `gap`), `CoverTitle`, `Heading` (`page` or `section` level, with an optional write-in rule for a date), `Block` (a named region that shares the page's spare height), `Blank`, `Box`, `Rules` (ruled lines, optionally numbered or with a checkbox), `Table` (columns as data, empty rows or printed row labels), `WritingBoxes` (田字格 squares), `KanaChart`, `GraphPage` (a page on a printed 5 mm grid) and `Grid` (dots or squares, drawn as an SVG pattern because CSS background hairlines drop out of print). Everything in the folder is sized in `em`, so the same part works at any sheet's scale — this sheet sets a panel's font size to a tenth of a printed inch, a planner sheet sets it in millimetres. Astro only accepts static slot names, which is why the eight panels are written out rather than mapped.
 
   Only one booklet survives, `/printables/sketchbook`. Its drawing prompts are
   AI-written placeholder content; they are Nico's to replace.
@@ -398,7 +398,7 @@ comes back.
 #### Planner
 
 `/printables/planner/*` is the A5 binder: eighteen pages, each one A4 sheet except the calendex,
-which is three — a page may stack several `PlannerSpread`s, and each prints on its
+which is eight — a page may stack several `PlannerSpread`s, and each prints on its
 own sheet.
 
 The whole section rests on one arrangement, not on one paper size, which
@@ -479,9 +479,12 @@ why the cut is drawn.
 - The **calendex** (`printables/planner/calendex.ts`) is the one sheet set laid
   on a fixed grid rather than filling its pages: `Table`'s `cell` prop makes
   every row one 5 mm cell and every column a whole number of them, so its
-  tables line up like graph paper and the spare height is left at the foot.
-  Years, quarters and months on page 1, ISO weeks 1–26 | 27–53 on page 2, then
-  the day grid a quarter to a page.
+  tables line up like graph paper, and `paper/GraphPage.astro` prints that
+  grid faintly behind them (an SVG pattern, whole cells only). Years and
+  quarters | months, ISO weeks 1–26 | 27–53, then a month to a page with the
+  days a month never has hatched out — sixteen A5 pages. It is drawn in two
+  greys mixed from `--text` and `--bg` on a wrapper (`--ink` for lines and
+  type, `--grid-ink` for the squares) rather than in black.
 - `printables/planner/days.ts` holds that split (`dayRows`, `dayColumns`), so
   no page counts to 16 itself.
 - `printables/japanese/kana.ts` is the gojūon as one table, not two: a row
