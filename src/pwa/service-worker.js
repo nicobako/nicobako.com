@@ -14,8 +14,9 @@
  *   - everything    → stale while revalidate. Instant response, refreshed in the
  *     else on origin   background (favicon, manifest, icons, …).
  *
- *   - abcjs's       → cache first, in a cache of their own that outlives a build.
- *     samples          Offline, a note that was never fetched is played on the
+ *   - abcjs's       → the site's own copy if it has the instrument, else cache
+ *     samples          first, in a cache of their own that outlives a build.
+ *                      Offline, a note that was never fetched is played on the
  *                      site's own piano instead of not at all.
  *
  * Every other cross-origin request is left alone entirely.
@@ -40,14 +41,15 @@ const OFFLINE_URL = '/offline/';
 const MATCH = { ignoreSearch: true, ignoreVary: true };
 
 /**
- * Where abcjs fetches every instrument but the site's own piano (see
- * `src/music/abc-track/soundfont.ts`), and the notes already fetched from there.
+ * Where abcjs fetches every instrument but the piano (see
+ * `src/music/abc-track/soundfont.ts`), the notes already fetched from there, and
+ * the site's own copies, which are precached: the piano and the drum kit.
  * The samples never change, so their cache is not named after the build and
  * `activate` leaves it be.
  */
 const REMOTE_SAMPLES = 'https://paulrosen.github.io/midi-js-soundfonts/FluidR3_GM/';
 const SAMPLES_CACHE = 'nicobako-samples';
-const LOCAL_PIANO = '/soundfonts/FluidR3_GM/acoustic_grand_piano-mp3/';
+const LOCAL_SAMPLES = '/soundfonts/FluidR3_GM/';
 
 sw.addEventListener('install', (event) => {
 	event.waitUntil(
@@ -202,15 +204,22 @@ async function staleWhileRevalidate(request) {
 }
 
 /**
- * One note of an instrument the site does not carry. The fallback is the same
- * note on the piano: the wrong instrument at the right pitch is still the tune.
- * A drum kit is the exception, because its "notes" are drums and not pitches, so
- * a drum that was never fetched stays silent. Only a failed connection falls
- * back; an answer from the host, even a 404, is passed on as it is.
+ * One note abcjs asked its own host for. An instrument under `LOCAL_SAMPLES`
+ * never leaves the site, so carrying another one is a matter of adding its
+ * folder there. For the rest, the fallback is the same note on the piano: the
+ * wrong instrument at the right pitch is still the tune. Drums are the
+ * exception, because their "notes" are not pitches, and need no fallback since
+ * the whole kit is here. Only a failed connection falls back; an answer from the
+ * host, even a 404, is passed on as it is.
  * @param {Request} request
  * @returns {Promise<Response>}
  */
 async function remoteSample(request) {
+	const [folder, note] = new URL(request.url).pathname.split('/').slice(-2);
+	const cache = await caches.open(CACHE_NAME);
+	const local = await cache.match(`${LOCAL_SAMPLES}${folder}/${note}`, MATCH);
+	if (local) return local;
+
 	const samples = await caches.open(SAMPLES_CACHE);
 	const cached = await samples.match(request.url, MATCH);
 	if (cached) return cached;
@@ -220,12 +229,10 @@ async function remoteSample(request) {
 		if (response.ok) await samples.put(request.url, response.clone());
 		return response;
 	} catch {
-		const [folder, note] = new URL(request.url).pathname.split('/').slice(-2);
-		if (folder !== 'percussion-mp3') {
-			const cache = await caches.open(CACHE_NAME);
-			const piano = await cache.match(LOCAL_PIANO + note, MATCH);
-			if (piano) return piano;
-		}
-		return Response.error();
+		const piano =
+			folder === 'percussion-mp3'
+				? undefined
+				: await cache.match(`${LOCAL_SAMPLES}acoustic_grand_piano-mp3/${note}`, MATCH);
+		return piano ?? Response.error();
 	}
 }

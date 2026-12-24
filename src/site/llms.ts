@@ -647,7 +647,7 @@ Rules that hold for every tool:
 - Every page works offline after one visit to the site, and notation plays offline on the default piano.
   A tune that sets another instrument (\`%%MIDI program\`, drums) fetches that
   instrument's samples from a CDN at the first Play. Notes already fetched play offline
-  too; offline, any other pitched note plays on the piano, and an unfetched drum is silent.`,
+  too; offline, any other pitched note plays on the piano. Drums always play offline.`,
 
     `## Choosing a tool
 

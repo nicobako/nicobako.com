@@ -1,4 +1,5 @@
 acoustic_grand_piano-mp3/
+percussion-mp3/
 
 Rendered from the FluidR3_GM SoundFont by Frank Wen, as published in
 midi-js-soundfonts by Benjamin Gleitzman:

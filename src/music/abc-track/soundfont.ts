@@ -16,8 +16,9 @@
  *
  * A tune that asks for any other sound — a MIDI program, drums, a chord or bass
  * instrument, a percussion map — still fetches from abcjs's own host. The service worker
- * keeps each note it fetches, and offline plays a pitched note it never fetched on this
- * piano instead (`remoteSample` in `src/pwa/service-worker.js`).
+ * answers for the drum kit from the copy in `percussion-mp3/` beside the piano (61 notes,
+ * about 0.6 MB), keeps each other note it fetches, and offline plays one it never fetched
+ * on this piano instead (`remoteSample` in `src/pwa/service-worker.js`).
  *
  * The samples are CC BY 3.0; the credit the licence asks for is in `CREDITS.txt` beside
  * them.
