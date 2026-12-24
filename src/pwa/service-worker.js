@@ -14,7 +14,11 @@
  *   - everything    → stale while revalidate. Instant response, refreshed in the
  *     else on origin   background (favicon, manifest, icons, …).
  *
- * Cross-origin requests are left alone entirely.
+ *   - abcjs's       → cache first, in a cache of their own that outlives a build.
+ *     samples          Offline, a note that was never fetched is played on the
+ *                      site's own piano instead of not at all.
+ *
+ * Every other cross-origin request is left alone entirely.
  */
 
 // `self` is typed as a Window by the ambient DOM lib; this is what it really is.
@@ -24,6 +28,26 @@ const CACHE_NAME = '__CACHE_NAME__';
 /** @type {string[]} */
 const PRECACHE_URLS = __PRECACHE_MANIFEST__;
 const OFFLINE_URL = '/offline/';
+
+/**
+ * How every lookup in the precache is made. `ignoreVary` is what makes the
+ * site's scripts work offline: a host may answer with `Vary: Origin`, a module
+ * script is requested with an `Origin` header, and the precache's own requests
+ * have none — so without it the cache holds the script and refuses to return
+ * it, and the page opens with nothing on it working. No file here differs by
+ * request header, so there is nothing for `Vary` to protect.
+ */
+const MATCH = { ignoreSearch: true, ignoreVary: true };
+
+/**
+ * Where abcjs fetches every instrument but the site's own piano (see
+ * `src/music/abc-track/soundfont.ts`), and the notes already fetched from there.
+ * The samples never change, so their cache is not named after the build and
+ * `activate` leaves it be.
+ */
+const REMOTE_SAMPLES = 'https://paulrosen.github.io/midi-js-soundfonts/FluidR3_GM/';
+const SAMPLES_CACHE = 'nicobako-samples';
+const LOCAL_PIANO = '/soundfonts/FluidR3_GM/acoustic_grand_piano-mp3/';
 
 sw.addEventListener('install', (event) => {
 	event.waitUntil(
@@ -36,7 +60,9 @@ sw.addEventListener('activate', (event) => {
 		(async () => {
 			const names = await caches.keys();
 			await Promise.all(
-				names.filter((name) => name !== CACHE_NAME).map((name) => caches.delete(name)),
+				names
+					.filter((name) => name !== CACHE_NAME && name !== SAMPLES_CACHE)
+					.map((name) => caches.delete(name)),
 			);
 			await sw.clients.claim();
 		})(),
@@ -75,6 +101,11 @@ sw.addEventListener('fetch', (event) => {
 	// GET go straight to the network.
 	if (request.method !== 'GET' || request.headers.has('range')) return;
 
+	if (request.url.startsWith(REMOTE_SAMPLES)) {
+		event.respondWith(remoteSample(request));
+		return;
+	}
+
 	const url = new URL(request.url);
 	if (url.origin !== sw.location.origin) return;
 
@@ -107,7 +138,7 @@ async function networkFirst(request) {
 		const cached = await matchDocument(cache, new URL(request.url));
 		if (cached) return cached;
 
-		const offline = await cache.match(OFFLINE_URL);
+		const offline = await cache.match(OFFLINE_URL, MATCH);
 		if (offline) return offline;
 
 		throw error;
@@ -128,7 +159,7 @@ async function matchDocument(cache, url) {
 	const candidates = [pathname, withSlash, `${withSlash}index.html`];
 
 	for (const candidate of candidates) {
-		const response = await cache.match(candidate, { ignoreSearch: true });
+		const response = await cache.match(candidate, MATCH);
 		if (response) return response;
 	}
 
@@ -141,7 +172,7 @@ async function matchDocument(cache, url) {
  */
 async function cacheFirst(request) {
 	const cache = await caches.open(CACHE_NAME);
-	const cached = await cache.match(request, { ignoreSearch: true });
+	const cached = await cache.match(request, MATCH);
 	if (cached) return cached;
 
 	const response = await fetch(request);
@@ -155,7 +186,7 @@ async function cacheFirst(request) {
  */
 async function staleWhileRevalidate(request) {
 	const cache = await caches.open(CACHE_NAME);
-	const cached = await cache.match(request, { ignoreSearch: true });
+	const cached = await cache.match(request, MATCH);
 
 	const network = fetch(request)
 		.then((response) => {
@@ -168,4 +199,33 @@ async function staleWhileRevalidate(request) {
 	if (response) return response;
 
 	return Response.error();
+}
+
+/**
+ * One note of an instrument the site does not carry. The fallback is the same
+ * note on the piano: the wrong instrument at the right pitch is still the tune.
+ * A drum kit is the exception, because its "notes" are drums and not pitches, so
+ * a drum that was never fetched stays silent. Only a failed connection falls
+ * back; an answer from the host, even a 404, is passed on as it is.
+ * @param {Request} request
+ * @returns {Promise<Response>}
+ */
+async function remoteSample(request) {
+	const samples = await caches.open(SAMPLES_CACHE);
+	const cached = await samples.match(request.url, MATCH);
+	if (cached) return cached;
+
+	try {
+		const response = await fetch(request);
+		if (response.ok) await samples.put(request.url, response.clone());
+		return response;
+	} catch {
+		const [folder, note] = new URL(request.url).pathname.split('/').slice(-2);
+		if (folder !== 'percussion-mp3') {
+			const cache = await caches.open(CACHE_NAME);
+			const piano = await cache.match(LOCAL_PIANO + note, MATCH);
+			if (piano) return piano;
+		}
+		return Response.error();
+	}
 }

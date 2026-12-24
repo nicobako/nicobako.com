@@ -3,8 +3,7 @@
  *
  * abcjs plays each note from its own MP3, fetched on first Play from
  * `<soundFontUrl><instrument>-mp3/<note>.mp3` (abcjs's `load-note.js`), and by default
- * that URL is on paulrosen.github.io. The service worker leaves cross-origin requests
- * alone, so from there a tune draws offline but stays silent.
+ * that URL is on paulrosen.github.io, which is out of reach offline.
  *
  * So the one instrument this site's music plays on — acoustic grand piano, abcjs's
  * default when a tune names no MIDI program — is served from the site itself, under
@@ -16,8 +15,9 @@
  * either, so the folder holds exactly the 88 there are.
  *
  * A tune that asks for any other sound — a MIDI program, drums, a chord or bass
- * instrument, a percussion map — still fetches from abcjs's own host, as every tune did
- * before. Online that behaves exactly as it always has; offline it is silent, as it was.
+ * instrument, a percussion map — still fetches from abcjs's own host. The service worker
+ * keeps each note it fetches, and offline plays a pitched note it never fetched on this
+ * piano instead (`remoteSample` in `src/pwa/service-worker.js`).
  *
  * The samples are CC BY 3.0; the credit the licence asks for is in `CREDITS.txt` beside
  * them.
